@@ -24,7 +24,7 @@ class BusinessCardParser {
       );
       return BusinessCardDraft.fromFunctionData(data, rawText: text);
     } on FirebaseFunctionsException catch (error) {
-      throw StateError(error.message ?? 'Could not parse the business card.');
+      throw StateError(_functionErrorMessage(error, image: false));
     }
   }
 
@@ -45,9 +45,20 @@ class BusinessCardParser {
       );
       return BusinessCardDraft.fromFunctionData(data, rawText: '');
     } on FirebaseFunctionsException catch (error) {
-      throw StateError(
-        error.message ?? 'Could not parse the business card image.',
-      );
+      throw StateError(_functionErrorMessage(error, image: true));
     }
+  }
+
+  String _functionErrorMessage(
+    FirebaseFunctionsException error, {
+    required bool image,
+  }) {
+    if (error.code == 'not-found') {
+      return 'Business-card AI service is not deployed.';
+    }
+    return error.message ??
+        (image
+            ? 'Could not parse the business card image.'
+            : 'Could not parse the business card.');
   }
 }

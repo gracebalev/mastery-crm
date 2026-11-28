@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
@@ -27,6 +29,7 @@ class _BusinessCardScannerPageState extends State<BusinessCardScannerPage>
   bool _processing = false;
   String? _error;
   String _progress = 'Reading card...';
+  int _cameraGeneration = 0;
 
   @override
   void initState() {
@@ -38,18 +41,32 @@ class _BusinessCardScannerPageState extends State<BusinessCardScannerPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final camera = _camera;
-    if (camera == null || !camera.value.isInitialized) return;
-    if (state == AppLifecycleState.inactive) {
-      camera.dispose();
-      _camera = null;
-    } else if (state == AppLifecycleState.resumed && !_processing) {
-      _initializeCamera();
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_releaseCamera());
+    } else if (state == AppLifecycleState.resumed &&
+        !_processing &&
+        _camera == null) {
+      unawaited(_initializeCamera());
     }
+  }
+
+  Future<void> _releaseCamera() async {
+    final camera = _camera;
+    if (camera == null) return;
+    _cameraGeneration += 1;
+    if (mounted) {
+      setState(() => _camera = null);
+    } else {
+      _camera = null;
+    }
+    await camera.dispose();
   }
 
   Future<void> _initializeCamera() async {
     if (!mounted) return;
+    final generation = ++_cameraGeneration;
     setState(() {
       _initializing = true;
       _error = null;
@@ -67,15 +84,16 @@ class _BusinessCardScannerPageState extends State<BusinessCardScannerPage>
       );
       await controller.initialize();
       await controller.setFlashMode(FlashMode.auto);
-      if (!mounted) {
+      if (!mounted || generation != _cameraGeneration) {
         await controller.dispose();
         return;
       }
-      await _camera?.dispose();
+      final previous = _camera;
       setState(() {
         _camera = controller;
         _initializing = false;
       });
+      await previous?.dispose();
     } on CameraException catch (error) {
       _showError(
         error.code == 'CameraAccessDenied'
@@ -195,151 +213,156 @@ class _BusinessCardScannerPageState extends State<BusinessCardScannerPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _camera?.dispose();
+    _cameraGeneration += 1;
+    final camera = _camera;
+    _camera = null;
+    unawaited(camera?.dispose());
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.black,
-    body: SafeArea(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_camera?.value.isInitialized == true)
-            _cameraPreview()
-          else
-            const ColoredBox(color: Color(0xFF15131A)),
-          const _ScannerShade(),
-          Positioned(
-            left: 16,
-            top: 12,
-            child: _RoundButton(
-              icon: Icons.close,
-              tooltip: 'Close scanner',
-              onPressed: _processing ? null : () => Navigator.pop(context),
-            ),
-          ),
-          const Positioned(
-            left: 24,
-            right: 24,
-            top: 30,
-            child: Text(
-              'Scan business card',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final camera = _camera;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (camera != null && camera.value.isInitialized)
+              _cameraPreview(camera)
+            else
+              const ColoredBox(color: Color(0xFF15131A)),
+            const _ScannerShade(),
+            Positioned(
+              left: 16,
+              top: 12,
+              child: _RoundButton(
+                icon: Icons.close,
+                tooltip: 'Close scanner',
+                onPressed: _processing ? null : () => Navigator.pop(context),
               ),
             ),
-          ),
-          Positioned(
-            left: 28,
-            right: 28,
-            bottom: 28,
-            child: Column(
-              children: [
-                Text(
-                  _processing
-                      ? _progress
-                      : 'Place the card inside the frame and keep it steady',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+            const Positioned(
+              left: 24,
+              right: 24,
+              top: 30,
+              child: Text(
+                'Scan business card',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD9455F).withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                if (_initializing || _processing)
-                  const SizedBox(
-                    width: 66,
-                    height: 66,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 4,
-                    ),
-                  )
-                else
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _pickFromGallery,
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Gallery'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          backgroundColor: Colors.black38,
-                          side: const BorderSide(
-                            color: Colors.white,
-                            width: 1.5,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 18),
-                      GestureDetector(
-                        onTap: _capture,
-                        child: Container(
-                          width: 74,
-                          height: 74,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white,
-                            border: Border.all(color: brandPurple, width: 6),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Colors.black38,
-                                blurRadius: 16,
-                                offset: Offset(0, 5),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.document_scanner_outlined,
-                            color: brandPurple,
-                            size: 30,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                if (_error != null && _camera == null) ...[
-                  const SizedBox(height: 14),
-                  TextButton(
-                    onPressed: _initializeCamera,
-                    child: const Text(
-                      'Try again',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-        ],
+            Positioned(
+              left: 28,
+              right: 28,
+              bottom: 28,
+              child: Column(
+                children: [
+                  Text(
+                    _processing
+                        ? _progress
+                        : 'Place the card inside the frame and keep it steady',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD9455F).withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  if (_initializing || _processing)
+                    const SizedBox(
+                      width: 66,
+                      height: 66,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 4,
+                      ),
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _pickFromGallery,
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: const Text('Gallery'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            backgroundColor: Colors.black38,
+                            side: const BorderSide(
+                              color: Colors.white,
+                              width: 1.5,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        GestureDetector(
+                          onTap: _capture,
+                          child: Container(
+                            width: 74,
+                            height: 74,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              border: Border.all(color: brandPurple, width: 6),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black38,
+                                  blurRadius: 16,
+                                  offset: Offset(0, 5),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.document_scanner_outlined,
+                              color: brandPurple,
+                              size: 30,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (_error != null && _camera == null) ...[
+                    const SizedBox(height: 14),
+                    TextButton(
+                      onPressed: _initializeCamera,
+                      child: const Text(
+                        'Try again',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _cameraPreview() {
-    final camera = _camera!;
+  Widget _cameraPreview(CameraController camera) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewportAspectRatio =
