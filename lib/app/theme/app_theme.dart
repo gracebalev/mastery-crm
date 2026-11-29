@@ -4,6 +4,8 @@ const brandPurple = Color(0xFF6D3CEB);
 const ink = Color(0xFF171521);
 const mutedInk = Color(0xFF6F6B7A);
 const placeholderInk = Color(0xFFAAA6B2);
+const positiveInk = Color(0xFF4F7D68);
+const negativeInk = Color(0xFFA46168);
 const canvasColor = Color(0xFFF6F5F8);
 const borderColor = Color(0xFFE8E5ED);
 

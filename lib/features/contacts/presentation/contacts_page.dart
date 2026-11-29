@@ -1191,7 +1191,6 @@ class _MobileContactTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final details = [
       company.name,
-      contact.primaryEmail?.address ?? 'No email',
       if (contact.role?.isNotEmpty == true) contact.role!,
       if (eventSource?.isNotEmpty == true) eventSource!,
       contact.isConnected ? 'Connected' : 'Not connected',
@@ -1219,10 +1218,16 @@ class _MobileContactTile extends StatelessWidget {
           contact.fullName,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text(
-          details.join(' · '),
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _EmailStatusText(contact: contact),
+            Text(
+              details.join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1443,7 +1448,6 @@ class _CompanyCard extends StatelessWidget {
                 final source =
                     eventNames[contact.sourceEventId] ?? contact.sourceNote;
                 final details = [
-                  contact.primaryEmail?.address ?? 'No email',
                   if (contact.role != null) contact.role!,
                   ?source,
                   contact.isConnected ? 'Connected' : 'Not connected',
@@ -1472,6 +1476,7 @@ class _CompanyCard extends StatelessWidget {
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        _EmailStatusText(contact: contact),
                         Text(
                           details.join(' · '),
                           maxLines: 2,
@@ -1665,19 +1670,7 @@ class _ContactRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    Text(
-                      contact.primaryEmail?.address ?? 'No email',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: contact.hasPrimaryEmail
-                            ? mutedInk
-                            : placeholderInk,
-                        fontSize: 12,
-                        fontStyle: contact.hasPrimaryEmail
-                            ? FontStyle.normal
-                            : FontStyle.italic,
-                      ),
-                    ),
+                    _EmailStatusText(contact: contact),
                   ],
                 ),
               ),
@@ -1985,6 +1978,24 @@ class LegacySidebar extends StatelessWidget {
           ],
         ),
       ],
+    ),
+  );
+}
+
+class _EmailStatusText extends StatelessWidget {
+  const _EmailStatusText({required this.contact});
+
+  final Contact contact;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    contact.primaryEmail?.address ?? 'No email',
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      color: contact.hasPrimaryEmail ? positiveInk : negativeInk,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
     ),
   );
 }
