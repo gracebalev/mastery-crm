@@ -14,6 +14,8 @@ import 'contact_dialog.dart';
 
 enum _ContactLayout { table, grouped }
 
+typedef _ConnectedChanged = void Function(Contact contact, bool value);
+
 class ContactsPage extends StatefulWidget {
   const ContactsPage({
     super.key,
@@ -111,6 +113,10 @@ class ContactsPageState extends State<ContactsPage> {
             contact: contact,
           ),
           onDelete: _confirmDelete,
+          onConnectedChanged: _setConnected,
+          connectedUpdating: _controller.updatingConnectedIds.contains(
+            row.contact.id,
+          ),
         );
       },
     );
@@ -331,6 +337,8 @@ class ContactsPageState extends State<ContactsPage> {
                         contact: contact,
                       ),
                       onDelete: _confirmDelete,
+                      onConnectedChanged: _setConnected,
+                      updatingConnectedIds: _controller.updatingConnectedIds,
                     );
                   },
                 ),
@@ -440,6 +448,8 @@ class ContactsPageState extends State<ContactsPage> {
                     contact: contact,
                   ),
                   onDelete: _confirmDelete,
+                  onConnectedChanged: _setConnected,
+                  updatingConnectedIds: _controller.updatingConnectedIds,
                 )
               : _GroupedContactTable(
                   groups: _controller.visibleGroups,
@@ -464,6 +474,8 @@ class ContactsPageState extends State<ContactsPage> {
                     contact: contact,
                   ),
                   onDelete: _confirmDelete,
+                  onConnectedChanged: _setConnected,
+                  updatingConnectedIds: _controller.updatingConnectedIds,
                 ),
         ),
       ],
@@ -870,6 +882,17 @@ class ContactsPageState extends State<ContactsPage> {
           .showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
+
+  Future<void> _setConnected(Contact contact, bool value) async {
+    try {
+      await _controller.setConnected(contact, value);
+    } on StateError catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update Connected: ${error.message}')),
+      );
+    }
+  }
 }
 
 class _LayoutToggle extends StatelessWidget {
@@ -952,12 +975,16 @@ class _FlatContactTable extends StatelessWidget {
     required this.eventNames,
     required this.onEdit,
     required this.onDelete,
+    required this.onConnectedChanged,
+    required this.updatingConnectedIds,
   });
 
   final List<({Company company, Contact contact})> rows;
   final Map<String, String> eventNames;
   final ValueChanged<Contact> onEdit;
   final ValueChanged<Contact> onDelete;
+  final _ConnectedChanged onConnectedChanged;
+  final Set<String> updatingConnectedIds;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -984,6 +1011,10 @@ class _FlatContactTable extends StatelessWidget {
                     row.contact.sourceNote,
                 onEdit: onEdit,
                 onDelete: onDelete,
+                onConnectedChanged: onConnectedChanged,
+                connectedUpdating: updatingConnectedIds.contains(
+                  row.contact.id,
+                ),
               );
             },
           ),
@@ -1002,6 +1033,8 @@ class _GroupedContactTable extends StatelessWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
+    required this.onConnectedChanged,
+    required this.updatingConnectedIds,
   });
 
   final List<CompanyContactGroup> groups;
@@ -1011,6 +1044,8 @@ class _GroupedContactTable extends StatelessWidget {
   final ValueChanged<Company> onAdd;
   final ValueChanged<Contact> onEdit;
   final ValueChanged<Contact> onDelete;
+  final _ConnectedChanged onConnectedChanged;
+  final Set<String> updatingConnectedIds;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1036,6 +1071,8 @@ class _GroupedContactTable extends StatelessWidget {
                 onAdd: () => onAdd(group.company),
                 onEdit: onEdit,
                 onDelete: onDelete,
+                onConnectedChanged: onConnectedChanged,
+                updatingConnectedIds: updatingConnectedIds,
               );
             },
           ),
@@ -1054,6 +1091,8 @@ class _CompanyGroupSection extends StatelessWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
+    required this.onConnectedChanged,
+    required this.updatingConnectedIds,
   });
 
   final CompanyContactGroup group;
@@ -1063,6 +1102,8 @@ class _CompanyGroupSection extends StatelessWidget {
   final VoidCallback onAdd;
   final ValueChanged<Contact> onEdit;
   final ValueChanged<Contact> onDelete;
+  final _ConnectedChanged onConnectedChanged;
+  final Set<String> updatingConnectedIds;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -1120,6 +1161,8 @@ class _CompanyGroupSection extends StatelessWidget {
                 eventNames[contact.sourceEventId] ?? contact.sourceNote,
             onEdit: onEdit,
             onDelete: onDelete,
+            onConnectedChanged: onConnectedChanged,
+            connectedUpdating: updatingConnectedIds.contains(contact.id),
           ),
     ],
   );
@@ -1132,6 +1175,8 @@ class _MobileContactTile extends StatelessWidget {
     this.eventSource,
     required this.onEdit,
     required this.onDelete,
+    required this.onConnectedChanged,
+    required this.connectedUpdating,
   });
 
   final Company company;
@@ -1139,6 +1184,8 @@ class _MobileContactTile extends StatelessWidget {
   final String? eventSource;
   final ValueChanged<Contact> onEdit;
   final ValueChanged<Contact> onDelete;
+  final _ConnectedChanged onConnectedChanged;
+  final bool connectedUpdating;
 
   @override
   Widget build(BuildContext context) {
@@ -1177,12 +1224,22 @@ class _MobileContactTile extends StatelessWidget {
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) =>
-              value == 'edit' ? onEdit(contact) : onDelete(contact),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'edit', child: Text('Edit')),
-            PopupMenuItem(value: 'delete', child: Text('Delete')),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ConnectedToggle(
+              connected: contact.isConnected,
+              updating: connectedUpdating,
+              onChanged: (value) => onConnectedChanged(contact, value),
+            ),
+            PopupMenuButton<String>(
+              onSelected: (value) =>
+                  value == 'edit' ? onEdit(contact) : onDelete(contact),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+            ),
           ],
         ),
       ),
@@ -1208,6 +1265,8 @@ class _CompanyCard extends StatelessWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
+    required this.onConnectedChanged,
+    required this.updatingConnectedIds,
   });
   final bool compact;
   final CompanyContactGroup group;
@@ -1217,6 +1276,8 @@ class _CompanyCard extends StatelessWidget {
   final ValueChanged<Company> onAdd;
   final ValueChanged<Contact> onEdit;
   final ValueChanged<Contact> onDelete;
+  final _ConnectedChanged onConnectedChanged;
+  final Set<String> updatingConnectedIds;
 
   @override
   Widget build(BuildContext context) {
@@ -1308,6 +1369,8 @@ class _CompanyCard extends StatelessWidget {
                       eventNames[contact.sourceEventId] ?? contact.sourceNote,
                   onEdit: onEdit,
                   onDelete: onDelete,
+                  onConnectedChanged: onConnectedChanged,
+                  connectedUpdating: updatingConnectedIds.contains(contact.id),
                 ),
               ),
           ],
@@ -1445,26 +1508,40 @@ class _CompanyCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'linkedin') {
-                          openExternalLink(contact.linkedinUrl!);
-                        } else if (value == 'edit') {
-                          onEdit(contact);
-                        } else {
-                          onDelete(contact);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        if (contact.linkedinUrl != null)
-                          const PopupMenuItem(
-                            value: 'linkedin',
-                            child: Text('Open LinkedIn'),
-                          ),
-                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _ConnectedToggle(
+                          connected: contact.isConnected,
+                          updating: updatingConnectedIds.contains(contact.id),
+                          onChanged: (value) =>
+                              onConnectedChanged(contact, value),
+                        ),
+                        PopupMenuButton<String>(
+                          onSelected: (value) {
+                            if (value == 'linkedin') {
+                              openExternalLink(contact.linkedinUrl!);
+                            } else if (value == 'edit') {
+                              onEdit(contact);
+                            } else {
+                              onDelete(contact);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            if (contact.linkedinUrl != null)
+                              const PopupMenuItem(
+                                value: 'linkedin',
+                                child: Text('Open LinkedIn'),
+                              ),
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1521,6 +1598,8 @@ class _ContactRow extends StatelessWidget {
     this.eventSource,
     required this.onEdit,
     required this.onDelete,
+    required this.onConnectedChanged,
+    required this.connectedUpdating,
   });
   final Contact contact;
   final Company? company;
@@ -1528,6 +1607,8 @@ class _ContactRow extends StatelessWidget {
   final String? eventSource;
   final ValueChanged<Contact> onEdit;
   final ValueChanged<Contact> onDelete;
+  final _ConnectedChanged onConnectedChanged;
+  final bool connectedUpdating;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1649,7 +1730,11 @@ class _ContactRow extends StatelessWidget {
           flex: 2,
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _ConnectedBadge(connected: contact.isConnected),
+            child: _ConnectedToggle(
+              connected: contact.isConnected,
+              updating: connectedUpdating,
+              onChanged: (value) => onConnectedChanged(contact, value),
+            ),
           ),
         ),
         Expanded(
@@ -1709,24 +1794,30 @@ class _ContactRow extends StatelessWidget {
       .join();
 }
 
-class _ConnectedBadge extends StatelessWidget {
-  const _ConnectedBadge({required this.connected});
+class _ConnectedToggle extends StatelessWidget {
+  const _ConnectedToggle({
+    required this.connected,
+    required this.updating,
+    required this.onChanged,
+  });
 
   final bool connected;
+  final bool updating;
+  final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(
-      color: connected ? const Color(0xFFE7F6ED) : const Color(0xFFF3F1F5),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Text(
-      connected ? 'Yes' : 'No',
-      style: TextStyle(
-        color: connected ? const Color(0xFF247A49) : mutedInk,
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => Tooltip(
+    message: connected ? 'Mark as not connected' : 'Mark as connected',
+    child: SizedBox(
+      width: 42,
+      height: 30,
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: Switch.adaptive(
+          value: connected,
+          onChanged: updating ? null : onChanged,
+          activeTrackColor: const Color(0xFF7B4EC9),
+        ),
       ),
     ),
   );

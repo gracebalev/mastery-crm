@@ -35,6 +35,7 @@ class ContactController extends ChangeNotifier {
   String? loadError;
   String globalSearch = '';
   final Map<String, String> columnFilters = {};
+  final Set<String> updatingConnectedIds = {};
   bool filtersVisible = false;
   EmailFilter emailFilter = EmailFilter.all;
   ConnectedFilter connectedFilter = ConnectedFilter.all;
@@ -249,6 +250,37 @@ class ContactController extends ChangeNotifier {
       await reload();
     } on Object catch (error) {
       throw StateError(_errorMessage(error));
+    }
+  }
+
+  Future<void> setConnected(Contact contact, bool value) async {
+    if (contact.isConnected == value ||
+        updatingConnectedIds.contains(contact.id)) {
+      return;
+    }
+    final index = contacts.indexWhere((item) => item.id == contact.id);
+    final company = companies
+        .where((item) => item.id == contact.companyId)
+        .firstOrNull;
+    if (index < 0 || company == null) {
+      throw StateError('Contact could not be updated. Refresh and try again.');
+    }
+
+    final updated = contact.copyWith(isConnected: value);
+    updatingConnectedIds.add(contact.id);
+    contacts[index] = updated;
+    notifyListeners();
+    try {
+      await _repository.saveContact(
+        ContactWrite(contact: updated, companyName: company.name),
+      );
+    } on Object catch (error) {
+      final currentIndex = contacts.indexWhere((item) => item.id == contact.id);
+      if (currentIndex >= 0) contacts[currentIndex] = contact;
+      throw StateError(_errorMessage(error));
+    } finally {
+      updatingConnectedIds.remove(contact.id);
+      notifyListeners();
     }
   }
 

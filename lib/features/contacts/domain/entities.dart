@@ -66,7 +66,7 @@ class Contact {
 
   bool get hasPrimaryEmail => primaryEmail != null;
 
-  Contact copyWith({String? sourceEventId}) => Contact(
+  Contact copyWith({String? sourceEventId, bool? isConnected}) => Contact(
     id: id,
     companyId: companyId,
     firstName: firstName,
@@ -78,7 +78,7 @@ class Contact {
     sourceEventId: sourceEventId ?? this.sourceEventId,
     sourceNote: sourceNote,
     segments: segments,
-    isConnected: isConnected,
+    isConnected: isConnected ?? this.isConnected,
     canReceiveCampaignEmails: canReceiveCampaignEmails,
     createdAt: createdAt,
     updatedAt: DateTime.now().toUtc(),

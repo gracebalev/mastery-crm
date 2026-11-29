@@ -129,6 +129,42 @@ void main() {
     controller.dispose();
   });
 
+  test('updates Connected directly from the contact list', () async {
+    final now = DateTime.utc(2026, 11, 29);
+    final repository = _CapturingContactRepository(
+      directory: ContactDirectory(
+        companies: [
+          Company(
+            id: 'company-1',
+            name: 'Mastery',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+        contacts: [
+          Contact(
+            id: 'contact-1',
+            companyId: 'company-1',
+            firstName: 'Olga',
+            lastName: 'Contact',
+            emails: const [],
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+      ),
+    );
+    final controller = ContactController(repository);
+    await Future<void>.delayed(Duration.zero);
+
+    await controller.setConnected(controller.contacts.single, true);
+
+    expect(controller.contacts.single.isConnected, isTrue);
+    expect(repository.saved.single.contact.isConnected, isTrue);
+    expect(repository.saved.single.companyName, 'Mastery');
+    controller.dispose();
+  });
+
   test('imports a CSV contact without an email column', () async {
     final repository = _CapturingContactRepository();
     final controller = ContactController(repository);
@@ -371,6 +407,7 @@ class _CapturingContactRepository extends _EmptyContactRepository {
 
   final ContactDirectory directory;
   final List<ContactWrite> imported = [];
+  final List<ContactWrite> saved = [];
 
   @override
   Future<ContactDirectory> load() async => directory;
@@ -382,6 +419,15 @@ class _CapturingContactRepository extends _EmptyContactRepository {
       imported: contacts.length,
       skipped: 0,
       errors: const [],
+    );
+  }
+
+  @override
+  Future<SavedContactReference> saveContact(ContactWrite contact) async {
+    saved.add(contact);
+    return SavedContactReference(
+      id: contact.contact.id,
+      companyId: contact.contact.companyId,
     );
   }
 }
