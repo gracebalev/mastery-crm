@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/utils/csv_file_io.dart';
@@ -10,6 +11,8 @@ import '../domain/entities.dart';
 import '../../events/domain/event_repository.dart';
 import 'contact_controller.dart';
 import 'contact_dialog.dart';
+
+enum _ContactLayout { table, grouped }
 
 class ContactsPage extends StatefulWidget {
   const ContactsPage({
@@ -25,9 +28,11 @@ class ContactsPage extends StatefulWidget {
 }
 
 class ContactsPageState extends State<ContactsPage> {
+  static const _layoutPreferenceKey = 'contacts_layout';
   late final ContactController _controller;
   final Set<String> _collapsedCompanyIds = {};
   bool _isImporting = false;
+  _ContactLayout _layout = _ContactLayout.table;
 
   @override
   void initState() {
@@ -36,6 +41,7 @@ class ContactsPageState extends State<ContactsPage> {
       widget.repository,
       eventRepository: widget.eventRepository,
     );
+    _restoreLayout();
   }
 
   @override
@@ -49,6 +55,63 @@ class ContactsPageState extends State<ContactsPage> {
     controller: _controller,
     initialDraft: draft,
   );
+
+  Future<void> _restoreLayout() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString(_layoutPreferenceKey);
+    if (!mounted || saved == null) return;
+    setState(() {
+      _layout = saved == _ContactLayout.grouped.name
+          ? _ContactLayout.grouped
+          : _ContactLayout.table;
+    });
+  }
+
+  Future<void> _setLayout(_ContactLayout value) async {
+    if (_layout == value) return;
+    setState(() => _layout = value);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_layoutPreferenceKey, value.name);
+  }
+
+  List<({Company company, Contact contact})> get _visibleContactRows {
+    final rows = <({Company company, Contact contact})>[
+      for (final group in _controller.visibleGroups)
+        for (final contact in group.contacts)
+          (company: group.company, contact: contact),
+    ];
+    rows.sort(
+      (left, right) => left.contact.fullName.toLowerCase().compareTo(
+        right.contact.fullName.toLowerCase(),
+      ),
+    );
+    return rows;
+  }
+
+  Widget _mobileFlatContacts() {
+    final rows = _visibleContactRows;
+    return ListView.separated(
+      itemCount: rows.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        final eventName = _controller.eventName(row.contact.sourceEventId);
+        return _MobileContactTile(
+          company: row.company,
+          contact: row.contact,
+          eventSource: eventName.isNotEmpty
+              ? eventName
+              : row.contact.sourceNote,
+          onEdit: (contact) => showContactDialog(
+            context: context,
+            controller: _controller,
+            contact: contact,
+          ),
+          onDelete: _confirmDelete,
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,17 +209,32 @@ class ContactsPageState extends State<ContactsPage> {
             ),
             const SizedBox(width: 4),
             PopupMenuButton<String>(
-              tooltip: 'Import or export CSV',
+              tooltip: 'View and CSV options',
               onSelected: (value) {
                 if (value == 'import') {
                   _importCsv();
-                } else {
+                } else if (value == 'export') {
                   _exportCsv();
+                } else if (value == 'table') {
+                  _setLayout(_ContactLayout.table);
+                } else if (value == 'grouped') {
+                  _setLayout(_ContactLayout.grouped);
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'import', child: Text('Import CSV')),
-                PopupMenuItem(value: 'export', child: Text('Export CSV')),
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                  value: 'table',
+                  checked: _layout == _ContactLayout.table,
+                  child: const Text('Table view'),
+                ),
+                CheckedPopupMenuItem(
+                  value: 'grouped',
+                  checked: _layout == _ContactLayout.grouped,
+                  child: const Text('Group by company'),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(value: 'import', child: Text('Import CSV')),
+                const PopupMenuItem(value: 'export', child: Text('Export CSV')),
               ],
             ),
           ],
@@ -178,6 +256,8 @@ class ContactsPageState extends State<ContactsPage> {
               ? _loadError()
               : _controller.visibleGroups.isEmpty
               ? _emptyState()
+              : _layout == _ContactLayout.table
+              ? _mobileFlatContacts()
               : ListView.separated(
                   itemCount: _controller.visibleGroups.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -294,17 +374,7 @@ class ContactsPageState extends State<ContactsPage> {
               style: const TextStyle(color: mutedInk),
             ),
             const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFE8FF),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text(
-                'Grouped by company',
-                style: TextStyle(color: brandPurple, fontSize: 12),
-              ),
-            ),
+            _LayoutToggle(value: _layout, onChanged: _setLayout),
           ],
         ),
         const SizedBox(height: 14),
@@ -315,38 +385,43 @@ class ContactsPageState extends State<ContactsPage> {
               ? _loadError()
               : _controller.visibleGroups.isEmpty
               ? _emptyState()
-              : ListView.separated(
-                  itemCount: _controller.visibleGroups.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 14),
-                  itemBuilder: (context, index) {
-                    final group = _controller.visibleGroups[index];
-                    final companyId = group.company.id;
-                    return _CompanyCard(
-                      key: ValueKey(companyId),
-                      group: group,
-                      eventNames: {
-                        for (final event in _controller.events)
-                          event.id: event.name,
-                      },
-                      expanded: !_collapsedCompanyIds.contains(companyId),
-                      onToggle: () => setState(() {
-                        if (!_collapsedCompanyIds.add(companyId)) {
-                          _collapsedCompanyIds.remove(companyId);
-                        }
-                      }),
-                      onAdd: (company) => showContactDialog(
-                        context: context,
-                        controller: _controller,
-                        initialCompany: company,
-                      ),
-                      onEdit: (contact) => showContactDialog(
-                        context: context,
-                        controller: _controller,
-                        contact: contact,
-                      ),
-                      onDelete: _confirmDelete,
-                    );
+              : _layout == _ContactLayout.table
+              ? _FlatContactTable(
+                  rows: _visibleContactRows,
+                  eventNames: {
+                    for (final event in _controller.events)
+                      event.id: event.name,
                   },
+                  onEdit: (contact) => showContactDialog(
+                    context: context,
+                    controller: _controller,
+                    contact: contact,
+                  ),
+                  onDelete: _confirmDelete,
+                )
+              : _GroupedContactTable(
+                  groups: _controller.visibleGroups,
+                  collapsedCompanyIds: _collapsedCompanyIds,
+                  eventNames: {
+                    for (final event in _controller.events)
+                      event.id: event.name,
+                  },
+                  onToggle: (companyId) => setState(() {
+                    if (!_collapsedCompanyIds.add(companyId)) {
+                      _collapsedCompanyIds.remove(companyId);
+                    }
+                  }),
+                  onAdd: (company) => showContactDialog(
+                    context: context,
+                    controller: _controller,
+                    initialCompany: company,
+                  ),
+                  onEdit: (contact) => showContactDialog(
+                    context: context,
+                    controller: _controller,
+                    contact: contact,
+                  ),
+                  onDelete: _confirmDelete,
                 ),
         ),
       ],
@@ -715,6 +790,330 @@ class ContactsPageState extends State<ContactsPage> {
   }
 }
 
+class _LayoutToggle extends StatelessWidget {
+  const _LayoutToggle({required this.value, required this.onChanged});
+
+  final _ContactLayout value;
+  final ValueChanged<_ContactLayout> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF3F1F6),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: borderColor),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _item(
+          context,
+          layout: _ContactLayout.table,
+          icon: Icons.table_rows_outlined,
+          label: 'Table',
+        ),
+        _item(
+          context,
+          layout: _ContactLayout.grouped,
+          icon: Icons.view_agenda_outlined,
+          label: 'Grouped',
+        ),
+      ],
+    ),
+  );
+
+  Widget _item(
+    BuildContext context, {
+    required _ContactLayout layout,
+    required IconData icon,
+    required String label,
+  }) {
+    final selected = value == layout;
+    return Tooltip(
+      message: layout == _ContactLayout.table
+          ? 'Show a flat contact table'
+          : 'Group contacts by company',
+      child: InkWell(
+        onTap: () => onChanged(layout),
+        borderRadius: BorderRadius.circular(7),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected ? brandPurple : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: selected ? Colors.white : mutedInk),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FlatContactTable extends StatelessWidget {
+  const _FlatContactTable({
+    required this.rows,
+    required this.eventNames,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final List<({Company company, Contact contact})> rows;
+  final Map<String, String> eventNames;
+  final ValueChanged<Contact> onEdit;
+  final ValueChanged<Contact> onDelete;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: borderColor),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        const _ContactHeader(showCompany: true),
+        Expanded(
+          child: ListView.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              return _ContactRow(
+                contact: row.contact,
+                company: row.company,
+                showCompany: true,
+                eventSource:
+                    eventNames[row.contact.sourceEventId] ??
+                    row.contact.sourceNote,
+                onEdit: onEdit,
+                onDelete: onDelete,
+              );
+            },
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _GroupedContactTable extends StatelessWidget {
+  const _GroupedContactTable({
+    required this.groups,
+    required this.collapsedCompanyIds,
+    required this.eventNames,
+    required this.onToggle,
+    required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final List<CompanyContactGroup> groups;
+  final Set<String> collapsedCompanyIds;
+  final Map<String, String> eventNames;
+  final ValueChanged<String> onToggle;
+  final ValueChanged<Company> onAdd;
+  final ValueChanged<Contact> onEdit;
+  final ValueChanged<Contact> onDelete;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: borderColor),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        const _ContactHeader(),
+        Expanded(
+          child: ListView.builder(
+            itemCount: groups.length,
+            itemBuilder: (context, index) {
+              final group = groups[index];
+              return _CompanyGroupSection(
+                group: group,
+                eventNames: eventNames,
+                expanded: !collapsedCompanyIds.contains(group.company.id),
+                onToggle: () => onToggle(group.company.id),
+                onAdd: () => onAdd(group.company),
+                onEdit: onEdit,
+                onDelete: onDelete,
+              );
+            },
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _CompanyGroupSection extends StatelessWidget {
+  const _CompanyGroupSection({
+    required this.group,
+    required this.eventNames,
+    required this.expanded,
+    required this.onToggle,
+    required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final CompanyContactGroup group;
+  final Map<String, String> eventNames;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final VoidCallback onAdd;
+  final ValueChanged<Contact> onEdit;
+  final ValueChanged<Contact> onDelete;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Material(
+        color: const Color(0xFFFAF9FC),
+        child: InkWell(
+          onTap: onToggle,
+          child: SizedBox(
+            height: 46,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12, right: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    expanded ? Icons.expand_more : Icons.chevron_right,
+                    size: 20,
+                    color: mutedInk,
+                  ),
+                  const SizedBox(width: 7),
+                  _CompanyAvatar(name: group.company.name, size: 28),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      group.company.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${group.contacts.length}',
+                    style: const TextStyle(color: mutedInk, fontSize: 12),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Add contact to ${group.company.name}',
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add, size: 18),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      if (expanded)
+        for (final contact in group.contacts)
+          _ContactRow(
+            contact: contact,
+            eventSource:
+                eventNames[contact.sourceEventId] ?? contact.sourceNote,
+            onEdit: onEdit,
+            onDelete: onDelete,
+          ),
+    ],
+  );
+}
+
+class _MobileContactTile extends StatelessWidget {
+  const _MobileContactTile({
+    required this.company,
+    required this.contact,
+    this.eventSource,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Company company;
+  final Contact contact;
+  final String? eventSource;
+  final ValueChanged<Contact> onEdit;
+  final ValueChanged<Contact> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [
+      company.name,
+      contact.primaryEmail?.address ?? 'No email',
+      if (contact.role?.isNotEmpty == true) contact.role!,
+      if (eventSource?.isNotEmpty == true) eventSource!,
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        leading: CircleAvatar(
+          radius: 18,
+          backgroundColor: const Color(0xFFEFE8FF),
+          child: Text(
+            _initials(contact.fullName),
+            style: const TextStyle(
+              color: brandPurple,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        title: Text(
+          contact.fullName,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          details.join(' · '),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: PopupMenuButton<String>(
+          onSelected: (value) =>
+              value == 'edit' ? onEdit(contact) : onDelete(contact),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'edit', child: Text('Edit')),
+            PopupMenuItem(value: 'delete', child: Text('Delete')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _initials(String name) => name
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .take(2)
+      .map((part) => part[0].toUpperCase())
+      .join();
+}
+
 class _CompanyCard extends StatelessWidget {
   const _CompanyCard({
     super.key,
@@ -1003,19 +1402,22 @@ class _CompanyCard extends StatelessWidget {
 }
 
 class _ContactHeader extends StatelessWidget {
-  const _ContactHeader();
+  const _ContactHeader({this.showCompany = false});
+  final bool showCompany;
   @override
   Widget build(BuildContext context) => Container(
     color: const Color(0xFFF7F6F9),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-    child: const Row(
+    child: Row(
       children: [
-        Expanded(flex: 3, child: Text('CONTACT', style: _headerStyle)),
-        Expanded(flex: 2, child: Text('ROLE', style: _headerStyle)),
-        Expanded(flex: 3, child: Text('EVENT', style: _headerStyle)),
-        Expanded(flex: 3, child: Text('LINKEDIN', style: _headerStyle)),
-        Expanded(flex: 2, child: Text('SEGMENT', style: _headerStyle)),
-        SizedBox(width: 42),
+        if (showCompany)
+          const Expanded(flex: 2, child: Text('COMPANY', style: _headerStyle)),
+        const Expanded(flex: 3, child: Text('CONTACT', style: _headerStyle)),
+        const Expanded(flex: 2, child: Text('ROLE', style: _headerStyle)),
+        const Expanded(flex: 3, child: Text('EVENT', style: _headerStyle)),
+        const Expanded(flex: 3, child: Text('LINKEDIN', style: _headerStyle)),
+        const Expanded(flex: 2, child: Text('SEGMENT', style: _headerStyle)),
+        const SizedBox(width: 42),
       ],
     ),
   );
@@ -1029,11 +1431,15 @@ class _ContactHeader extends StatelessWidget {
 class _ContactRow extends StatelessWidget {
   const _ContactRow({
     required this.contact,
+    this.company,
+    this.showCompany = false,
     this.eventSource,
     required this.onEdit,
     required this.onDelete,
   });
   final Contact contact;
+  final Company? company;
+  final bool showCompany;
   final String? eventSource;
   final ValueChanged<Contact> onEdit;
   final ValueChanged<Contact> onDelete;
@@ -1046,6 +1452,27 @@ class _ContactRow extends StatelessWidget {
     ),
     child: Row(
       children: [
+        if (showCompany)
+          Expanded(
+            flex: 2,
+            child: Row(
+              children: [
+                _CompanyAvatar(name: company?.name ?? '', size: 28),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    company?.name ?? '—',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+            ),
+          ),
         Expanded(
           flex: 3,
           child: Row(
@@ -1191,16 +1618,17 @@ class _ContactRow extends StatelessWidget {
 }
 
 class _CompanyAvatar extends StatelessWidget {
-  const _CompanyAvatar({required this.name});
+  const _CompanyAvatar({required this.name, this.size = 40});
   final String name;
+  final double size;
   @override
   Widget build(BuildContext context) => Container(
-    width: 40,
-    height: 40,
+    width: size,
+    height: size,
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: const Color(0xFF261950),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(size >= 36 ? 10 : 7),
     ),
     child: Text(
       name
@@ -1209,7 +1637,11 @@ class _CompanyAvatar extends StatelessWidget {
           .take(2)
           .map((word) => word.isEmpty ? '' : word[0].toUpperCase())
           .join(),
-      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: size >= 36 ? 14 : 10,
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
 }
