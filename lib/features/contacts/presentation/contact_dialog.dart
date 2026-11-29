@@ -63,6 +63,7 @@ class _ContactDialogState extends State<_ContactDialog> {
   String? _primaryEmailId;
   String? _sourceEventId;
   bool _canReceiveCampaignEmails = false;
+  bool _isConnected = false;
   bool _saving = false;
   bool _parsingCard = false;
   String? _error;
@@ -102,6 +103,7 @@ class _ContactDialogState extends State<_ContactDialog> {
     );
     _segments.addAll(contact?.segments ?? const []);
     _canReceiveCampaignEmails = contact?.canReceiveCampaignEmails ?? false;
+    _isConnected = contact?.isConnected ?? false;
     if (contact == null) {
       if (draft != null && draft.emails.isNotEmpty) {
         for (final address in draft.emails) {
@@ -306,6 +308,18 @@ class _ContactDialogState extends State<_ContactDialog> {
                             ? null
                             : 'Enter a complete URL.';
                       },
+                    ),
+                    const SizedBox(height: 8),
+                    CheckboxListTile(
+                      value: _isConnected,
+                      onChanged: (value) =>
+                          setState(() => _isConnected = value ?? false),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text('Connected on LinkedIn'),
+                      subtitle: const Text(
+                        'Mark this after Olga has verified the connection.',
+                      ),
                     ),
                     const SizedBox(height: 18),
                     _fieldLabel('SEGMENTS'),
@@ -813,6 +827,7 @@ class _ContactDialogState extends State<_ContactDialog> {
           sourceEventId: _sourceEventId,
           sourceNote: _sourceNote.text,
           segments: _segments,
+          isConnected: _isConnected,
           canReceiveCampaignEmails:
               primaryEmailId != null && _canReceiveCampaignEmails,
         ),

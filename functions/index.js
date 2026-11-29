@@ -285,6 +285,7 @@ async function saveContact(input) {
       sourceEventId: value.sourceEventId || null,
       sourceNote: value.sourceNote,
       segments: value.segments,
+      isConnected: value.isConnected,
       canReceiveCampaignEmails: Boolean(primaryEmail) && value.canReceiveCampaignEmails,
       createdAt: existingContact.exists ? existingContact.data().createdAt : now,
       updatedAt: now,
@@ -336,6 +337,7 @@ function validateContact(input) {
     sourceEventId: stringValue(input.sourceEventId),
     sourceNote: stringValue(input.sourceNote || input.source),
     segments,
+    isConnected: input.isConnected === true,
     canReceiveCampaignEmails: emails.length > 0 && input.canReceiveCampaignEmails === true,
   };
 }

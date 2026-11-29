@@ -92,6 +92,43 @@ void main() {
     controller.dispose();
   });
 
+  test('filters contacts by manually verified LinkedIn connection', () async {
+    final now = DateTime.utc(2026, 11, 29);
+    final controller = ContactController(_EmptyContactRepository());
+    await Future<void>.delayed(Duration.zero);
+    controller.companies = [
+      Company(id: 'company-1', name: 'Mastery', createdAt: now, updatedAt: now),
+    ];
+    controller.contacts = [
+      Contact(
+        id: 'connected',
+        companyId: 'company-1',
+        firstName: 'Connected',
+        lastName: 'Person',
+        emails: const [],
+        isConnected: true,
+        createdAt: now,
+        updatedAt: now,
+      ),
+      Contact(
+        id: 'not-connected',
+        companyId: 'company-1',
+        firstName: 'Pending',
+        lastName: 'Person',
+        emails: const [],
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
+
+    controller.setConnectedFilter(ConnectedFilter.connected);
+    expect(controller.visibleGroups.single.contacts.single.id, 'connected');
+
+    controller.setConnectedFilter(ConnectedFilter.notConnected);
+    expect(controller.visibleGroups.single.contacts.single.id, 'not-connected');
+    controller.dispose();
+  });
+
   test('imports a CSV contact without an email column', () async {
     final repository = _CapturingContactRepository();
     final controller = ContactController(repository);
@@ -104,6 +141,20 @@ void main() {
     expect(result.imported, 1);
     expect(repository.imported.single.contact.emails, isEmpty);
     expect(repository.imported.single.contact.primaryEmailId, isNull);
+    controller.dispose();
+  });
+
+  test('imports the Connected flag', () async {
+    final repository = _CapturingContactRepository();
+    final controller = ContactController(repository);
+    await Future<void>.delayed(Duration.zero);
+
+    final result = await controller.importCsv(
+      'Company,Full name,Connected\nNorthstar,Olga Contact,Yes',
+    );
+
+    expect(result.imported, 1);
+    expect(repository.imported.single.contact.isConnected, isTrue);
     controller.dispose();
   });
 

@@ -86,6 +86,7 @@ class CloudContactRepository implements ContactRepository {
       'sourceEventId': contact.sourceEventId ?? '',
       'sourceNote': contact.sourceNote ?? '',
       'segments': contact.segments,
+      'isConnected': contact.isConnected,
       'canReceiveCampaignEmails': contact.canReceiveCampaignEmails,
     };
   }
@@ -127,6 +128,7 @@ class CloudContactRepository implements ContactRepository {
       segments: (map['segments'] as List<Object?>? ?? const [])
           .whereType<String>()
           .toList(),
+      isConnected: map['isConnected'] as bool? ?? false,
       canReceiveCampaignEmails:
           primaryEmailId != null &&
           (map['canReceiveCampaignEmails'] as bool? ?? false),

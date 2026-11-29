@@ -34,6 +34,7 @@ class Contact {
     String? source,
     String? sourceNote,
     this.segments = const [],
+    this.isConnected = false,
     this.canReceiveCampaignEmails = false,
     required this.createdAt,
     required this.updatedAt,
@@ -50,6 +51,7 @@ class Contact {
   final String? sourceNote;
   String? get source => sourceNote;
   final List<String> segments;
+  final bool isConnected;
   final bool canReceiveCampaignEmails;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -76,6 +78,7 @@ class Contact {
     sourceEventId: sourceEventId ?? this.sourceEventId,
     sourceNote: sourceNote,
     segments: segments,
+    isConnected: isConnected,
     canReceiveCampaignEmails: canReceiveCampaignEmails,
     createdAt: createdAt,
     updatedAt: DateTime.now().toUtc(),

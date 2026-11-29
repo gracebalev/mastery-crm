@@ -202,6 +202,45 @@ class ContactsPageState extends State<ContactsPage> {
               ),
             ),
             const SizedBox(width: 8),
+            Expanded(
+              child: PopupMenuButton<ConnectedFilter>(
+                initialValue: _controller.connectedFilter,
+                onSelected: _controller.setConnectedFilter,
+                itemBuilder: (context) => ConnectedFilter.values
+                    .map(
+                      (filter) => CheckedPopupMenuItem<ConnectedFilter>(
+                        value: filter,
+                        checked: filter == _controller.connectedFilter,
+                        child: Text(_connectedFilterLabel(filter)),
+                      ),
+                    )
+                    .toList(),
+                child: Container(
+                  height: 42,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: borderColor),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.handshake_outlined, size: 17),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          _connectedFilterLabel(_controller.connectedFilter),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             IconButton.outlined(
               tooltip: 'Column filters',
               onPressed: _controller.toggleFilters,
@@ -439,7 +478,7 @@ class ContactsPageState extends State<ContactsPage> {
     child: Row(
       children: [
         SizedBox(
-          width: 330,
+          width: 250,
           child: TextField(
             onChanged: _controller.setGlobalSearch,
             decoration: const InputDecoration(
@@ -486,6 +525,40 @@ class ContactsPageState extends State<ContactsPage> {
                 const Icon(Icons.alternate_email, size: 17),
                 const SizedBox(width: 7),
                 Text(_emailFilterLabel(_controller.emailFilter)),
+                const SizedBox(width: 5),
+                const Icon(Icons.arrow_drop_down, size: 18),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        PopupMenuButton<ConnectedFilter>(
+          initialValue: _controller.connectedFilter,
+          tooltip: 'Filter by LinkedIn connection status',
+          onSelected: _controller.setConnectedFilter,
+          itemBuilder: (context) => ConnectedFilter.values
+              .map(
+                (filter) => CheckedPopupMenuItem<ConnectedFilter>(
+                  value: filter,
+                  checked: filter == _controller.connectedFilter,
+                  child: Text(_connectedFilterLabel(filter)),
+                ),
+              )
+              .toList(),
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: borderColor),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.handshake_outlined, size: 17),
+                const SizedBox(width: 7),
+                Text(_connectedFilterLabel(_controller.connectedFilter)),
                 const SizedBox(width: 5),
                 const Icon(Icons.arrow_drop_down, size: 18),
               ],
@@ -556,6 +629,12 @@ class ContactsPageState extends State<ContactsPage> {
     EmailFilter.all => 'All emails',
     EmailFilter.missing => 'Missing email',
     EmailFilter.hasEmail => 'Has email',
+  };
+
+  String _connectedFilterLabel(ConnectedFilter filter) => switch (filter) {
+    ConnectedFilter.all => 'All connections',
+    ConnectedFilter.connected => 'Connected',
+    ConnectedFilter.notConnected => 'Not connected',
   };
 
   Widget _emptyState() => Center(
@@ -1065,6 +1144,7 @@ class _MobileContactTile extends StatelessWidget {
       contact.primaryEmail?.address ?? 'No email',
       if (contact.role?.isNotEmpty == true) contact.role!,
       if (eventSource?.isNotEmpty == true) eventSource!,
+      contact.isConnected ? 'Connected' : 'Not connected',
     ];
     return Container(
       decoration: BoxDecoration(
@@ -1300,6 +1380,7 @@ class _CompanyCard extends StatelessWidget {
                   contact.primaryEmail?.address ?? 'No email',
                   if (contact.role != null) contact.role!,
                   ?source,
+                  contact.isConnected ? 'Connected' : 'Not connected',
                 ];
                 return Container(
                   decoration: const BoxDecoration(
@@ -1416,6 +1497,7 @@ class _ContactHeader extends StatelessWidget {
         const Expanded(flex: 2, child: Text('ROLE', style: _headerStyle)),
         const Expanded(flex: 3, child: Text('EVENT', style: _headerStyle)),
         const Expanded(flex: 3, child: Text('LINKEDIN', style: _headerStyle)),
+        const Expanded(flex: 2, child: Text('CONNECTED', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('SEGMENT', style: _headerStyle)),
         const SizedBox(width: 42),
       ],
@@ -1562,6 +1644,13 @@ class _ContactRow extends StatelessWidget {
         ),
         Expanded(
           flex: 2,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _ConnectedBadge(connected: contact.isConnected),
+          ),
+        ),
+        Expanded(
+          flex: 2,
           child: contact.segments.isEmpty
               ? const Text('—', style: TextStyle(color: mutedInk))
               : Align(
@@ -1615,6 +1704,29 @@ class _ContactRow extends StatelessWidget {
       .take(2)
       .map((item) => item[0].toUpperCase())
       .join();
+}
+
+class _ConnectedBadge extends StatelessWidget {
+  const _ConnectedBadge({required this.connected});
+
+  final bool connected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(
+      color: connected ? const Color(0xFFE7F6ED) : const Color(0xFFF3F1F5),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(
+      connected ? 'Yes' : 'No',
+      style: TextStyle(
+        color: connected ? const Color(0xFF247A49) : mutedInk,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
 
 class _CompanyAvatar extends StatelessWidget {

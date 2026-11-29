@@ -18,6 +18,7 @@ class ContactController extends ChangeNotifier {
     'Role',
     'Event',
     'LinkedIn URL',
+    'Connected',
     'Segments',
     'Include in email outreach',
   ];
@@ -36,6 +37,7 @@ class ContactController extends ChangeNotifier {
   final Map<String, String> columnFilters = {};
   bool filtersVisible = false;
   EmailFilter emailFilter = EmailFilter.all;
+  ConnectedFilter connectedFilter = ConnectedFilter.all;
 
   Future<void> reload() async {
     isLoading = true;
@@ -76,6 +78,7 @@ class ContactController extends ChangeNotifier {
           final companyContacts = contacts
               .where((contact) => contact.companyId == company.id)
               .where(_matchesEmailFilter)
+              .where(_matchesConnectedFilter)
               .where((contact) {
                 final primaryEmail = contact.primaryEmail?.address ?? '';
                 if (activeQuery.isNotEmpty &&
@@ -107,7 +110,8 @@ class ContactController extends ChangeNotifier {
               (contacts.any((contact) => contact.companyId == company.id) ||
                   activeQuery.isNotEmpty ||
                   hasColumnFilters ||
-                  emailFilter != EmailFilter.all) &&
+                  emailFilter != EmailFilter.all ||
+                  connectedFilter != ConnectedFilter.all) &&
               !companyMatches) {
             return null;
           }
@@ -134,6 +138,12 @@ class ContactController extends ChangeNotifier {
     EmailFilter.hasEmail => contact.hasPrimaryEmail,
   };
 
+  bool _matchesConnectedFilter(Contact contact) => switch (connectedFilter) {
+    ConnectedFilter.all => true,
+    ConnectedFilter.connected => contact.isConnected,
+    ConnectedFilter.notConnected => !contact.isConnected,
+  };
+
   void setGlobalSearch(String value) {
     globalSearch = value;
     notifyListeners();
@@ -151,6 +161,11 @@ class ContactController extends ChangeNotifier {
 
   void setEmailFilter(EmailFilter value) {
     emailFilter = value;
+    notifyListeners();
+  }
+
+  void setConnectedFilter(ConnectedFilter value) {
+    connectedFilter = value;
     notifyListeners();
   }
 
@@ -211,6 +226,7 @@ class ContactController extends ChangeNotifier {
           .where((item) => item.isNotEmpty)
           .toSet()
           .toList(),
+      isConnected: value.isConnected,
       canReceiveCampaignEmails:
           value.primaryEmailId != null && value.canReceiveCampaignEmails,
       createdAt: target?.createdAt ?? now,
@@ -329,6 +345,9 @@ class ContactController extends ChangeNotifier {
         linkedinUrl: hasColumn('LinkedIn URL')
             ? _blankToNull(cell('LinkedIn URL'))
             : current?.linkedinUrl,
+        isConnected: hasColumn('Connected')
+            ? _isYes(cell('Connected'))
+            : current?.isConnected ?? false,
         segments: hasColumn('Segments')
             ? cell('Segments')
                   .split(RegExp(r'[,;]'))
@@ -391,6 +410,7 @@ class ContactController extends ChangeNotifier {
               ? eventName(contact.sourceEventId)
               : contact.sourceNote ?? '',
           contact.linkedinUrl ?? '',
+          contact.isConnected ? 'Yes' : 'No',
           contact.segments.join(', '),
           contact.hasPrimaryEmail && contact.canReceiveCampaignEmails
               ? 'Yes'
@@ -492,6 +512,7 @@ class ContactController extends ChangeNotifier {
         optional(left.sourceNote) == optional(right.sourceNote) &&
         listEquals(emails(left), emails(right)) &&
         listEquals(segments(left), segments(right)) &&
+        left.isConnected == right.isConnected &&
         normalizeEmail(left.primaryEmail?.address ?? '') ==
             normalizeEmail(right.primaryEmail?.address ?? '') &&
         left.canReceiveCampaignEmails == right.canReceiveCampaignEmails;
@@ -520,6 +541,8 @@ class CompanyContactGroup {
 
 enum EmailFilter { all, missing, hasEmail }
 
+enum ConnectedFilter { all, connected, notConnected }
+
 class ContactFormValue {
   const ContactFormValue({
     this.companyId,
@@ -532,6 +555,7 @@ class ContactFormValue {
     this.sourceEventId,
     this.sourceNote,
     this.segments = const [],
+    this.isConnected = false,
     this.canReceiveCampaignEmails = false,
   });
   final String? companyId;
@@ -544,6 +568,7 @@ class ContactFormValue {
   final String? sourceEventId;
   final String? sourceNote;
   final List<String> segments;
+  final bool isConnected;
   final bool canReceiveCampaignEmails;
 }
 

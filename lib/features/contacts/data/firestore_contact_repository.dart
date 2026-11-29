@@ -138,6 +138,7 @@ class FirestoreContactRepository implements ContactRepository {
         'sourceEventId': contact.sourceEventId,
         'sourceNote': contact.sourceNote ?? '',
         'segments': contact.segments,
+        'isConnected': contact.isConnected,
         'canReceiveCampaignEmails':
             primary != null && contact.canReceiveCampaignEmails,
         'createdAt': existingContact.data()?['createdAt'] ?? now,
@@ -273,6 +274,7 @@ class FirestoreContactRepository implements ContactRepository {
       segments: (data['segments'] as List? ?? const [])
           .whereType<String>()
           .toList(),
+      isConnected: data['isConnected'] as bool? ?? false,
       canReceiveCampaignEmails:
           primaryEmailId != null &&
           (data['canReceiveCampaignEmails'] as bool? ?? false),
