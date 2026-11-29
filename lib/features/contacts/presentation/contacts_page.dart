@@ -30,7 +30,7 @@ class ContactsPage extends StatefulWidget {
 class ContactsPageState extends State<ContactsPage> {
   static const _layoutPreferenceKey = 'contacts_layout';
   late final ContactController _controller;
-  final Set<String> _collapsedCompanyIds = {};
+  final Set<String> _expandedCompanyIds = {};
   bool _isImporting = false;
   _ContactLayout _layout = _ContactLayout.table;
 
@@ -69,7 +69,10 @@ class ContactsPageState extends State<ContactsPage> {
 
   Future<void> _setLayout(_ContactLayout value) async {
     if (_layout == value) return;
-    setState(() => _layout = value);
+    setState(() {
+      _layout = value;
+      if (value == _ContactLayout.grouped) _expandedCompanyIds.clear();
+    });
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_layoutPreferenceKey, value.name);
   }
@@ -311,10 +314,10 @@ class ContactsPageState extends State<ContactsPage> {
                         for (final event in _controller.events)
                           event.id: event.name,
                       },
-                      expanded: !_collapsedCompanyIds.contains(companyId),
+                      expanded: _expandedCompanyIds.contains(companyId),
                       onToggle: () => setState(() {
-                        if (!_collapsedCompanyIds.add(companyId)) {
-                          _collapsedCompanyIds.remove(companyId);
+                        if (!_expandedCompanyIds.add(companyId)) {
+                          _expandedCompanyIds.remove(companyId);
                         }
                       }),
                       onAdd: (company) => showContactDialog(
@@ -440,14 +443,14 @@ class ContactsPageState extends State<ContactsPage> {
                 )
               : _GroupedContactTable(
                   groups: _controller.visibleGroups,
-                  collapsedCompanyIds: _collapsedCompanyIds,
+                  expandedCompanyIds: _expandedCompanyIds,
                   eventNames: {
                     for (final event in _controller.events)
                       event.id: event.name,
                   },
                   onToggle: (companyId) => setState(() {
-                    if (!_collapsedCompanyIds.add(companyId)) {
-                      _collapsedCompanyIds.remove(companyId);
+                    if (!_expandedCompanyIds.add(companyId)) {
+                      _expandedCompanyIds.remove(companyId);
                     }
                   }),
                   onAdd: (company) => showContactDialog(
@@ -993,7 +996,7 @@ class _FlatContactTable extends StatelessWidget {
 class _GroupedContactTable extends StatelessWidget {
   const _GroupedContactTable({
     required this.groups,
-    required this.collapsedCompanyIds,
+    required this.expandedCompanyIds,
     required this.eventNames,
     required this.onToggle,
     required this.onAdd,
@@ -1002,7 +1005,7 @@ class _GroupedContactTable extends StatelessWidget {
   });
 
   final List<CompanyContactGroup> groups;
-  final Set<String> collapsedCompanyIds;
+  final Set<String> expandedCompanyIds;
   final Map<String, String> eventNames;
   final ValueChanged<String> onToggle;
   final ValueChanged<Company> onAdd;
@@ -1028,7 +1031,7 @@ class _GroupedContactTable extends StatelessWidget {
               return _CompanyGroupSection(
                 group: group,
                 eventNames: eventNames,
-                expanded: !collapsedCompanyIds.contains(group.company.id),
+                expanded: expandedCompanyIds.contains(group.company.id),
                 onToggle: () => onToggle(group.company.id),
                 onAdd: () => onAdd(group.company),
                 onEdit: onEdit,
