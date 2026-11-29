@@ -15,6 +15,7 @@ import 'contact_dialog.dart';
 enum _ContactLayout { table, grouped }
 
 typedef _ConnectedChanged = void Function(Contact contact, bool value);
+typedef _SelectionChanged = void Function(Contact contact, bool selected);
 
 class ContactsPage extends StatefulWidget {
   const ContactsPage({
@@ -33,6 +34,7 @@ class ContactsPageState extends State<ContactsPage> {
   static const _layoutPreferenceKey = 'contacts_layout';
   late final ContactController _controller;
   final Set<String> _expandedCompanyIds = {};
+  final Set<String> _selectedContactIds = {};
   bool _isImporting = false;
   _ContactLayout _layout = _ContactLayout.table;
 
@@ -93,6 +95,27 @@ class ContactsPageState extends State<ContactsPage> {
     return rows;
   }
 
+  Set<String> get _visibleContactIds =>
+      _visibleContactRows.map((row) => row.contact.id).toSet();
+
+  void _setContactSelected(Contact contact, bool selected) => setState(() {
+    if (selected) {
+      _selectedContactIds.add(contact.id);
+    } else {
+      _selectedContactIds.remove(contact.id);
+    }
+  });
+
+  void _toggleVisibleSelection() => setState(() {
+    final visibleIds = _visibleContactIds;
+    if (visibleIds.isNotEmpty &&
+        visibleIds.every(_selectedContactIds.contains)) {
+      _selectedContactIds.removeAll(visibleIds);
+    } else {
+      _selectedContactIds.addAll(visibleIds);
+    }
+  });
+
   Widget _mobileFlatContacts() {
     final rows = _visibleContactRows;
     return ListView.separated(
@@ -114,6 +137,8 @@ class ContactsPageState extends State<ContactsPage> {
           ),
           onDelete: _confirmDelete,
           onConnectedChanged: _setConnected,
+          selected: _selectedContactIds.contains(row.contact.id),
+          onSelectionChanged: _setContactSelected,
           connectedUpdating: _controller.updatingConnectedIds.contains(
             row.contact.id,
           ),
@@ -133,8 +158,8 @@ class ContactsPageState extends State<ContactsPage> {
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SizedBox(
-                width: constraints.maxWidth < 1080
-                    ? 1080
+                width: constraints.maxWidth < 1280
+                    ? 1280
                     : constraints.maxWidth,
                 height: constraints.maxHeight,
                 child: _content(),
@@ -167,6 +192,8 @@ class ContactsPageState extends State<ContactsPage> {
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Align(alignment: Alignment.centerLeft, child: _priorityFilterButton()),
         const SizedBox(height: 14),
         TextField(
           onChanged: _controller.setGlobalSearch,
@@ -296,6 +323,10 @@ class ContactsPageState extends State<ContactsPage> {
           '${_controller.companies.length} companies · ${_controller.contacts.length} contacts',
           style: const TextStyle(color: mutedInk, fontSize: 12),
         ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: _bulkPriorityControls(compact: true),
+        ),
         const SizedBox(height: 10),
         Expanded(
           child: _controller.isLoading
@@ -338,6 +369,8 @@ class ContactsPageState extends State<ContactsPage> {
                       ),
                       onDelete: _confirmDelete,
                       onConnectedChanged: _setConnected,
+                      selectedContactIds: _selectedContactIds,
+                      onSelectionChanged: _setContactSelected,
                       updatingConnectedIds: _controller.updatingConnectedIds,
                     );
                   },
@@ -354,6 +387,7 @@ class ContactsPageState extends State<ContactsPage> {
       'Role',
       'Event',
       'LinkedIn',
+      'Priority',
       'Segment',
     ];
     return Container(
@@ -423,6 +457,8 @@ class ContactsPageState extends State<ContactsPage> {
               '${_controller.companies.length} companies · ${_controller.contacts.length} contacts',
               style: const TextStyle(color: mutedInk),
             ),
+            const SizedBox(width: 18),
+            _bulkPriorityControls(compact: true),
             const Spacer(),
             _LayoutToggle(value: _layout, onChanged: _setLayout),
           ],
@@ -449,6 +485,8 @@ class ContactsPageState extends State<ContactsPage> {
                   ),
                   onDelete: _confirmDelete,
                   onConnectedChanged: _setConnected,
+                  selectedContactIds: _selectedContactIds,
+                  onSelectionChanged: _setContactSelected,
                   updatingConnectedIds: _controller.updatingConnectedIds,
                 )
               : _GroupedContactTable(
@@ -475,6 +513,8 @@ class ContactsPageState extends State<ContactsPage> {
                   ),
                   onDelete: _confirmDelete,
                   onConnectedChanged: _setConnected,
+                  selectedContactIds: _selectedContactIds,
+                  onSelectionChanged: _setContactSelected,
                   updatingConnectedIds: _controller.updatingConnectedIds,
                 ),
         ),
@@ -580,6 +620,8 @@ class ContactsPageState extends State<ContactsPage> {
             ),
           ),
         ),
+        const SizedBox(width: 8),
+        _priorityFilterButton(),
         const Spacer(),
         TextButton.icon(
           onPressed: _isImporting ? null : _importCsv,
@@ -608,6 +650,7 @@ class ContactsPageState extends State<ContactsPage> {
       'Role',
       'Event',
       'LinkedIn',
+      'Priority',
       'Segment',
     ];
     return Container(
@@ -651,6 +694,134 @@ class ContactsPageState extends State<ContactsPage> {
     ConnectedFilter.connected => 'Connected',
     ConnectedFilter.notConnected => 'Not connected',
   };
+
+  Widget _priorityFilterButton() => PopupMenuButton<PriorityFilter>(
+    initialValue: _controller.priorityFilter,
+    tooltip: 'Filter by priority',
+    onSelected: _controller.setPriorityFilter,
+    itemBuilder: (context) => PriorityFilter.values
+        .map(
+          (filter) => CheckedPopupMenuItem<PriorityFilter>(
+            value: filter,
+            checked: filter == _controller.priorityFilter,
+            child: Text(filter.label),
+          ),
+        )
+        .toList(),
+    child: Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.flag_outlined, size: 17),
+          const SizedBox(width: 7),
+          Text(_controller.priorityFilter.label),
+          const SizedBox(width: 5),
+          const Icon(Icons.arrow_drop_down, size: 18),
+        ],
+      ),
+    ),
+  );
+
+  Widget _bulkPriorityControls({bool compact = false}) {
+    final visibleIds = _visibleContactIds;
+    final visibleSelected = visibleIds
+        .where(_selectedContactIds.contains)
+        .length;
+    final allVisibleSelected =
+        visibleIds.isNotEmpty && visibleSelected == visibleIds.length;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Checkbox(
+          value: allVisibleSelected
+              ? true
+              : visibleSelected == 0
+              ? false
+              : null,
+          tristate: true,
+          onChanged: visibleIds.isEmpty
+              ? null
+              : (_) => _toggleVisibleSelection(),
+        ),
+        TextButton(
+          onPressed: visibleIds.isEmpty ? null : _toggleVisibleSelection,
+          child: Text(
+            compact
+                ? 'Select filtered'
+                : 'Select filtered (${visibleIds.length})',
+          ),
+        ),
+        if (_selectedContactIds.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          PopupMenuButton<ContactPriority>(
+            enabled: !_controller.isUpdatingPriorities,
+            tooltip: 'Set priority for selected contacts',
+            onSelected: _applyPriority,
+            itemBuilder: (_) => ContactPriority.values
+                .map(
+                  (priority) => PopupMenuItem(
+                    value: priority,
+                    child: Text(priority.label),
+                  ),
+                )
+                .toList(),
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                border: Border.all(color: borderColor),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_controller.isUpdatingPriorities)
+                    const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    const Icon(Icons.flag_outlined, size: 17),
+                  const SizedBox(width: 7),
+                  Text(
+                    _controller.isUpdatingPriorities
+                        ? 'Applying...'
+                        : 'Set priority (${_selectedContactIds.length})',
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.arrow_drop_down, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _applyPriority(ContactPriority priority) async {
+    try {
+      await _controller.setPriorityForContacts(_selectedContactIds, priority);
+      if (!mounted) return;
+      setState(_selectedContactIds.clear);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Priority set to ${priority.label}.')),
+      );
+    } on StateError catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update priority: ${error.message}')),
+      );
+    }
+  }
 
   Widget _emptyState() => Center(
     child: Column(
@@ -977,6 +1148,8 @@ class _FlatContactTable extends StatelessWidget {
     required this.onDelete,
     required this.onConnectedChanged,
     required this.updatingConnectedIds,
+    required this.selectedContactIds,
+    required this.onSelectionChanged,
   });
 
   final List<({Company company, Contact contact})> rows;
@@ -985,6 +1158,8 @@ class _FlatContactTable extends StatelessWidget {
   final ValueChanged<Contact> onDelete;
   final _ConnectedChanged onConnectedChanged;
   final Set<String> updatingConnectedIds;
+  final Set<String> selectedContactIds;
+  final _SelectionChanged onSelectionChanged;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1015,6 +1190,8 @@ class _FlatContactTable extends StatelessWidget {
                 connectedUpdating: updatingConnectedIds.contains(
                   row.contact.id,
                 ),
+                selected: selectedContactIds.contains(row.contact.id),
+                onSelectionChanged: onSelectionChanged,
               );
             },
           ),
@@ -1035,6 +1212,8 @@ class _GroupedContactTable extends StatelessWidget {
     required this.onDelete,
     required this.onConnectedChanged,
     required this.updatingConnectedIds,
+    required this.selectedContactIds,
+    required this.onSelectionChanged,
   });
 
   final List<CompanyContactGroup> groups;
@@ -1046,6 +1225,8 @@ class _GroupedContactTable extends StatelessWidget {
   final ValueChanged<Contact> onDelete;
   final _ConnectedChanged onConnectedChanged;
   final Set<String> updatingConnectedIds;
+  final Set<String> selectedContactIds;
+  final _SelectionChanged onSelectionChanged;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1073,6 +1254,8 @@ class _GroupedContactTable extends StatelessWidget {
                 onDelete: onDelete,
                 onConnectedChanged: onConnectedChanged,
                 updatingConnectedIds: updatingConnectedIds,
+                selectedContactIds: selectedContactIds,
+                onSelectionChanged: onSelectionChanged,
               );
             },
           ),
@@ -1093,6 +1276,8 @@ class _CompanyGroupSection extends StatelessWidget {
     required this.onDelete,
     required this.onConnectedChanged,
     required this.updatingConnectedIds,
+    required this.selectedContactIds,
+    required this.onSelectionChanged,
   });
 
   final CompanyContactGroup group;
@@ -1104,6 +1289,8 @@ class _CompanyGroupSection extends StatelessWidget {
   final ValueChanged<Contact> onDelete;
   final _ConnectedChanged onConnectedChanged;
   final Set<String> updatingConnectedIds;
+  final Set<String> selectedContactIds;
+  final _SelectionChanged onSelectionChanged;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -1163,6 +1350,8 @@ class _CompanyGroupSection extends StatelessWidget {
             onDelete: onDelete,
             onConnectedChanged: onConnectedChanged,
             connectedUpdating: updatingConnectedIds.contains(contact.id),
+            selected: selectedContactIds.contains(contact.id),
+            onSelectionChanged: onSelectionChanged,
           ),
     ],
   );
@@ -1177,6 +1366,8 @@ class _MobileContactTile extends StatelessWidget {
     required this.onDelete,
     required this.onConnectedChanged,
     required this.connectedUpdating,
+    required this.selected,
+    required this.onSelectionChanged,
   });
 
   final Company company;
@@ -1186,6 +1377,8 @@ class _MobileContactTile extends StatelessWidget {
   final ValueChanged<Contact> onDelete;
   final _ConnectedChanged onConnectedChanged;
   final bool connectedUpdating;
+  final bool selected;
+  final _SelectionChanged onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1194,6 +1387,8 @@ class _MobileContactTile extends StatelessWidget {
       if (contact.role?.isNotEmpty == true) contact.role!,
       if (eventSource?.isNotEmpty == true) eventSource!,
       contact.isConnected ? 'Connected' : 'Not connected',
+      if (contact.priority != ContactPriority.unassigned)
+        contact.priority.label,
     ];
     return Container(
       decoration: BoxDecoration(
@@ -1202,6 +1397,9 @@ class _MobileContactTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: ListTile(
+        selected: selected,
+        selectedTileColor: const Color(0xFFF7F3FF),
+        onLongPress: () => onSelectionChanged(contact, !selected),
         leading: CircleAvatar(
           radius: 18,
           backgroundColor: const Color(0xFFEFE8FF),
@@ -1232,6 +1430,10 @@ class _MobileContactTile extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Checkbox(
+              value: selected,
+              onChanged: (value) => onSelectionChanged(contact, value ?? false),
+            ),
             _ConnectedToggle(
               connected: contact.isConnected,
               updating: connectedUpdating,
@@ -1272,6 +1474,8 @@ class _CompanyCard extends StatelessWidget {
     required this.onDelete,
     required this.onConnectedChanged,
     required this.updatingConnectedIds,
+    required this.selectedContactIds,
+    required this.onSelectionChanged,
   });
   final bool compact;
   final CompanyContactGroup group;
@@ -1283,6 +1487,8 @@ class _CompanyCard extends StatelessWidget {
   final ValueChanged<Contact> onDelete;
   final _ConnectedChanged onConnectedChanged;
   final Set<String> updatingConnectedIds;
+  final Set<String> selectedContactIds;
+  final _SelectionChanged onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1376,6 +1582,8 @@ class _CompanyCard extends StatelessWidget {
                   onDelete: onDelete,
                   onConnectedChanged: onConnectedChanged,
                   connectedUpdating: updatingConnectedIds.contains(contact.id),
+                  selected: selectedContactIds.contains(contact.id),
+                  onSelectionChanged: onSelectionChanged,
                 ),
               ),
           ],
@@ -1451,12 +1659,20 @@ class _CompanyCard extends StatelessWidget {
                   if (contact.role != null) contact.role!,
                   ?source,
                   contact.isConnected ? 'Connected' : 'Not connected',
+                  if (contact.priority != ContactPriority.unassigned)
+                    contact.priority.label,
                 ];
                 return Container(
                   decoration: const BoxDecoration(
                     border: Border(top: BorderSide(color: borderColor)),
                   ),
                   child: ListTile(
+                    selected: selectedContactIds.contains(contact.id),
+                    selectedTileColor: const Color(0xFFF7F3FF),
+                    onLongPress: () => onSelectionChanged(
+                      contact,
+                      !selectedContactIds.contains(contact.id),
+                    ),
                     leading: CircleAvatar(
                       radius: 18,
                       backgroundColor: const Color(0xFFEFE8FF),
@@ -1516,6 +1732,11 @@ class _CompanyCard extends StatelessWidget {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Checkbox(
+                          value: selectedContactIds.contains(contact.id),
+                          onChanged: (value) =>
+                              onSelectionChanged(contact, value ?? false),
+                        ),
                         _ConnectedToggle(
                           connected: contact.isConnected,
                           updating: updatingConnectedIds.contains(contact.id),
@@ -1576,6 +1797,7 @@ class _ContactHeader extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
     child: Row(
       children: [
+        const SizedBox(width: 42),
         if (showCompany)
           const Expanded(flex: 2, child: Text('COMPANY', style: _headerStyle)),
         const Expanded(flex: 3, child: Text('CONTACT', style: _headerStyle)),
@@ -1583,6 +1805,7 @@ class _ContactHeader extends StatelessWidget {
         const Expanded(flex: 3, child: Text('EVENT', style: _headerStyle)),
         const Expanded(flex: 3, child: Text('LINKEDIN', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('CONNECTED', style: _headerStyle)),
+        const Expanded(flex: 2, child: Text('PRIORITY', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('SEGMENT', style: _headerStyle)),
         const SizedBox(width: 42),
       ],
@@ -1605,6 +1828,8 @@ class _ContactRow extends StatelessWidget {
     required this.onDelete,
     required this.onConnectedChanged,
     required this.connectedUpdating,
+    required this.selected,
+    required this.onSelectionChanged,
   });
   final Contact contact;
   final Company? company;
@@ -1614,15 +1839,25 @@ class _ContactRow extends StatelessWidget {
   final ValueChanged<Contact> onDelete;
   final _ConnectedChanged onConnectedChanged;
   final bool connectedUpdating;
+  final bool selected;
+  final _SelectionChanged onSelectionChanged;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: borderColor)),
+    decoration: BoxDecoration(
+      color: selected ? const Color(0xFFF7F3FF) : Colors.white,
+      border: const Border(top: BorderSide(color: borderColor)),
     ),
     child: Row(
       children: [
+        SizedBox(
+          width: 42,
+          child: Checkbox(
+            value: selected,
+            onChanged: (value) => onSelectionChanged(contact, value ?? false),
+          ),
+        ),
         if (showCompany)
           Expanded(
             flex: 2,
@@ -1732,6 +1967,13 @@ class _ContactRow extends StatelessWidget {
         ),
         Expanded(
           flex: 2,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _PriorityBadge(priority: contact.priority),
+          ),
+        ),
+        Expanded(
+          flex: 2,
           child: contact.segments.isEmpty
               ? const Text('—', style: TextStyle(color: mutedInk))
               : Align(
@@ -1814,6 +2056,51 @@ class _ConnectedToggle extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _PriorityBadge extends StatelessWidget {
+  const _PriorityBadge({required this.priority});
+
+  final ContactPriority priority;
+
+  @override
+  Widget build(BuildContext context) {
+    if (priority == ContactPriority.unassigned) {
+      return const Text('—', style: TextStyle(color: mutedInk));
+    }
+    final (background, foreground) = switch (priority) {
+      ContactPriority.actionFirst => (
+        const Color(0xFFFFE7E7),
+        const Color(0xFFA13A3A),
+      ),
+      ContactPriority.actionSecond => (
+        const Color(0xFFFFF1D6),
+        const Color(0xFF8A5A00),
+      ),
+      ContactPriority.actionThird => (
+        const Color(0xFFE9F0FF),
+        const Color(0xFF365A9E),
+      ),
+      ContactPriority.unassigned => (Colors.transparent, mutedInk),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        priority.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: foreground,
+          fontSize: 9,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
 }
 
 class _CompanyAvatar extends StatelessWidget {

@@ -64,6 +64,7 @@ class _ContactDialogState extends State<_ContactDialog> {
   String? _sourceEventId;
   bool _canReceiveCampaignEmails = false;
   bool _isConnected = false;
+  ContactPriority _priority = ContactPriority.unassigned;
   bool _saving = false;
   bool _parsingCard = false;
   String? _error;
@@ -104,6 +105,7 @@ class _ContactDialogState extends State<_ContactDialog> {
     _segments.addAll(contact?.segments ?? const []);
     _canReceiveCampaignEmails = contact?.canReceiveCampaignEmails ?? false;
     _isConnected = contact?.isConnected ?? false;
+    _priority = contact?.priority ?? ContactPriority.unassigned;
     if (contact == null) {
       if (draft != null && draft.emails.isNotEmpty) {
         for (final address in draft.emails) {
@@ -319,6 +321,23 @@ class _ContactDialogState extends State<_ContactDialog> {
                       title: const Text('Connected on LinkedIn'),
                       subtitle: const Text(
                         'Mark this after Olga has verified the connection.',
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _fieldLabel('PRIORITY'),
+                    DropdownButtonFormField<ContactPriority>(
+                      initialValue: _priority,
+                      decoration: const InputDecoration(),
+                      items: ContactPriority.values
+                          .map(
+                            (priority) => DropdownMenuItem(
+                              value: priority,
+                              child: Text(priority.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => setState(
+                        () => _priority = value ?? ContactPriority.unassigned,
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -828,6 +847,7 @@ class _ContactDialogState extends State<_ContactDialog> {
           sourceNote: _sourceNote.text,
           segments: _segments,
           isConnected: _isConnected,
+          priority: _priority,
           canReceiveCampaignEmails:
               primaryEmailId != null && _canReceiveCampaignEmails,
         ),

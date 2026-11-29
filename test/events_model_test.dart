@@ -142,6 +142,12 @@ class _MemoryContactRepository implements ContactRepository {
   Future<void> deleteContact(String contactId) async {}
 
   @override
+  Future<void> updatePriorities(
+    Iterable<String> contactIds,
+    ContactPriority priority,
+  ) async {}
+
+  @override
   Future<ImportSummary> importContacts(List<ContactWrite> contacts) async =>
       const ImportSummary(imported: 0, skipped: 0, errors: []);
 

@@ -20,6 +20,36 @@ class ContactEmail {
   final String? label;
 }
 
+enum ContactPriority {
+  unassigned('unassigned', 'Unassigned'),
+  actionFirst('actionFirst', 'ACTION FIRST'),
+  actionSecond('actionSecond', 'ACTION SECOND'),
+  actionThird('actionThird', 'ACTION THIRD');
+
+  const ContactPriority(this.storageValue, this.label);
+
+  final String storageValue;
+  final String label;
+
+  static ContactPriority fromStorage(Object? value) => values.firstWhere(
+    (priority) => priority.storageValue == value,
+    orElse: () => unassigned,
+  );
+
+  static ContactPriority fromLabel(String value) {
+    final normalized = value.trim().toLowerCase().replaceAll(
+      RegExp(r'[ _-]+'),
+      '',
+    );
+    return values.firstWhere(
+      (priority) =>
+          priority.label.toLowerCase().replaceAll(' ', '') == normalized ||
+          priority.storageValue.toLowerCase() == normalized,
+      orElse: () => unassigned,
+    );
+  }
+}
+
 class Contact {
   const Contact({
     required this.id,
@@ -35,6 +65,7 @@ class Contact {
     String? sourceNote,
     this.segments = const [],
     this.isConnected = false,
+    this.priority = ContactPriority.unassigned,
     this.canReceiveCampaignEmails = false,
     required this.createdAt,
     required this.updatedAt,
@@ -52,6 +83,7 @@ class Contact {
   String? get source => sourceNote;
   final List<String> segments;
   final bool isConnected;
+  final ContactPriority priority;
   final bool canReceiveCampaignEmails;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -66,7 +98,11 @@ class Contact {
 
   bool get hasPrimaryEmail => primaryEmail != null;
 
-  Contact copyWith({String? sourceEventId, bool? isConnected}) => Contact(
+  Contact copyWith({
+    String? sourceEventId,
+    bool? isConnected,
+    ContactPriority? priority,
+  }) => Contact(
     id: id,
     companyId: companyId,
     firstName: firstName,
@@ -79,6 +115,7 @@ class Contact {
     sourceNote: sourceNote,
     segments: segments,
     isConnected: isConnected ?? this.isConnected,
+    priority: priority ?? this.priority,
     canReceiveCampaignEmails: canReceiveCampaignEmails,
     createdAt: createdAt,
     updatedAt: DateTime.now().toUtc(),

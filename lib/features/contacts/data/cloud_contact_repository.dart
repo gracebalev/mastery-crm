@@ -87,6 +87,7 @@ class CloudContactRepository implements ContactRepository {
       'sourceNote': contact.sourceNote ?? '',
       'segments': contact.segments,
       'isConnected': contact.isConnected,
+      'priority': contact.priority.storageValue,
       'canReceiveCampaignEmails': contact.canReceiveCampaignEmails,
     };
   }
@@ -129,12 +130,33 @@ class CloudContactRepository implements ContactRepository {
           .whereType<String>()
           .toList(),
       isConnected: map['isConnected'] as bool? ?? false,
+      priority: ContactPriority.fromStorage(map['priority']),
       canReceiveCampaignEmails:
           primaryEmailId != null &&
           (map['canReceiveCampaignEmails'] as bool? ?? false),
       createdAt: _date(map['createdAt']),
       updatedAt: _date(map['updatedAt']),
     );
+  }
+
+  @override
+  Future<void> updatePriorities(
+    Iterable<String> contactIds,
+    ContactPriority priority,
+  ) async {
+    for (final id in contactIds) {
+      final directory = await load();
+      final contact = directory.contacts.firstWhere((item) => item.id == id);
+      final company = directory.companies.firstWhere(
+        (item) => item.id == contact.companyId,
+      );
+      await saveContact(
+        ContactWrite(
+          contact: contact.copyWith(priority: priority),
+          companyName: company.name,
+        ),
+      );
+    }
   }
 
   List<Map<String, Object?>> _mapList(Object? value) =>

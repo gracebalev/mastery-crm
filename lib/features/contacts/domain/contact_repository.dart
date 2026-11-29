@@ -4,6 +4,10 @@ abstract interface class ContactRepository {
   Future<ContactDirectory> load();
   Future<SavedContactReference> saveContact(ContactWrite contact);
   Future<void> deleteContact(String contactId);
+  Future<void> updatePriorities(
+    Iterable<String> contactIds,
+    ContactPriority priority,
+  );
   Future<ImportSummary> importContacts(List<ContactWrite> contacts);
 }
 

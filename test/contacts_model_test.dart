@@ -381,6 +381,61 @@ void main() {
       controller.dispose();
     },
   );
+
+  test('filters contacts by priority and applies priority in bulk', () async {
+    final now = DateTime.utc(2026);
+    final repository = _CapturingContactRepository(
+      directory: ContactDirectory(
+        companies: [
+          Company(
+            id: 'company-1',
+            name: 'Northstar',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+        contacts: [
+          Contact(
+            id: 'contact-1',
+            companyId: 'company-1',
+            firstName: 'Anna',
+            lastName: 'One',
+            emails: const [],
+            priority: ContactPriority.actionFirst,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          Contact(
+            id: 'contact-2',
+            companyId: 'company-1',
+            firstName: 'Ben',
+            lastName: 'Two',
+            emails: const [],
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+      ),
+    );
+    final controller = ContactController(repository);
+    await Future<void>.delayed(Duration.zero);
+
+    controller.setPriorityFilter(PriorityFilter.actionFirst);
+    expect(controller.visibleGroups.single.contacts.single.id, 'contact-1');
+
+    await controller.setPriorityForContacts({
+      'contact-1',
+      'contact-2',
+    }, ContactPriority.actionSecond);
+    expect(repository.priorityUpdates.single.ids, {'contact-1', 'contact-2'});
+    expect(
+      controller.contacts.every(
+        (contact) => contact.priority == ContactPriority.actionSecond,
+      ),
+      isTrue,
+    );
+    controller.dispose();
+  });
 }
 
 class _EmptyContactRepository implements ContactRepository {
@@ -390,6 +445,12 @@ class _EmptyContactRepository implements ContactRepository {
 
   @override
   Future<void> deleteContact(String contactId) async {}
+
+  @override
+  Future<void> updatePriorities(
+    Iterable<String> contactIds,
+    ContactPriority priority,
+  ) async {}
 
   @override
   Future<ImportSummary> importContacts(List<ContactWrite> contacts) async =>
@@ -408,6 +469,16 @@ class _CapturingContactRepository extends _EmptyContactRepository {
   final ContactDirectory directory;
   final List<ContactWrite> imported = [];
   final List<ContactWrite> saved = [];
+  final List<({Set<String> ids, ContactPriority priority})> priorityUpdates =
+      [];
+
+  @override
+  Future<void> updatePriorities(
+    Iterable<String> contactIds,
+    ContactPriority priority,
+  ) async {
+    priorityUpdates.add((ids: contactIds.toSet(), priority: priority));
+  }
 
   @override
   Future<ContactDirectory> load() async => directory;

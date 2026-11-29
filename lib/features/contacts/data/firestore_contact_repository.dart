@@ -139,6 +139,7 @@ class FirestoreContactRepository implements ContactRepository {
         'sourceNote': contact.sourceNote ?? '',
         'segments': contact.segments,
         'isConnected': contact.isConnected,
+        'priority': contact.priority.storageValue,
         'canReceiveCampaignEmails':
             primary != null && contact.canReceiveCampaignEmails,
         'createdAt': existingContact.data()?['createdAt'] ?? now,
@@ -159,6 +160,25 @@ class FirestoreContactRepository implements ContactRepository {
       });
     });
     return SavedContactReference(id: contactRef.id, companyId: companyId);
+  }
+
+  @override
+  Future<void> updatePriorities(
+    Iterable<String> contactIds,
+    ContactPriority priority,
+  ) async {
+    final ids = contactIds.toSet().toList();
+    for (var offset = 0; offset < ids.length; offset += 450) {
+      final batch = _firestore.batch();
+      final end = (offset + 450).clamp(0, ids.length);
+      for (final id in ids.sublist(offset, end)) {
+        batch.update(_contacts.doc(id), {
+          'priority': priority.storageValue,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
   }
 
   @override
@@ -275,6 +295,7 @@ class FirestoreContactRepository implements ContactRepository {
           .whereType<String>()
           .toList(),
       isConnected: data['isConnected'] as bool? ?? false,
+      priority: ContactPriority.fromStorage(data['priority']),
       canReceiveCampaignEmails:
           primaryEmailId != null &&
           (data['canReceiveCampaignEmails'] as bool? ?? false),

@@ -286,6 +286,7 @@ async function saveContact(input) {
       sourceNote: value.sourceNote,
       segments: value.segments,
       isConnected: value.isConnected,
+      priority: value.priority,
       canReceiveCampaignEmails: Boolean(primaryEmail) && value.canReceiveCampaignEmails,
       createdAt: existingContact.exists ? existingContact.data().createdAt : now,
       updatedAt: now,
@@ -323,6 +324,9 @@ function validateContact(input) {
   if (emails.length > 0 && !emails.some((email) => email.id === primaryEmailId)) throw new HttpsError("invalid-argument", "Primary email must belong to the contact.");
   if (emails.length === 0 && primaryEmailId) throw new HttpsError("invalid-argument", "A contact without emails cannot have a primary email.");
   const segments = Array.isArray(input.segments) ? [...new Set(input.segments.map(stringValue).filter(Boolean))] : [];
+  const priorities = new Set(["unassigned", "actionFirst", "actionSecond", "actionThird"]);
+  const priority = stringValue(input.priority) || "unassigned";
+  if (!priorities.has(priority)) throw new HttpsError("invalid-argument", "Invalid contact priority.");
   return {
     id: stringValue(input.id),
     companyId: stringValue(input.companyId),
@@ -338,6 +342,7 @@ function validateContact(input) {
     sourceNote: stringValue(input.sourceNote || input.source),
     segments,
     isConnected: input.isConnected === true,
+    priority,
     canReceiveCampaignEmails: emails.length > 0 && input.canReceiveCampaignEmails === true,
   };
 }

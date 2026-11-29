@@ -19,6 +19,7 @@ class ContactController extends ChangeNotifier {
     'Event',
     'LinkedIn URL',
     'Connected',
+    'Priority',
     'Segments',
     'Include in email outreach',
   ];
@@ -36,9 +37,11 @@ class ContactController extends ChangeNotifier {
   String globalSearch = '';
   final Map<String, String> columnFilters = {};
   final Set<String> updatingConnectedIds = {};
+  bool isUpdatingPriorities = false;
   bool filtersVisible = false;
   EmailFilter emailFilter = EmailFilter.all;
   ConnectedFilter connectedFilter = ConnectedFilter.all;
+  PriorityFilter priorityFilter = PriorityFilter.all;
 
   Future<void> reload() async {
     isLoading = true;
@@ -80,6 +83,7 @@ class ContactController extends ChangeNotifier {
               .where((contact) => contact.companyId == company.id)
               .where(_matchesEmailFilter)
               .where(_matchesConnectedFilter)
+              .where(_matchesPriorityFilter)
               .where((contact) {
                 final primaryEmail = contact.primaryEmail?.address ?? '';
                 if (activeQuery.isNotEmpty &&
@@ -99,6 +103,7 @@ class ContactController extends ChangeNotifier {
                       '${eventName(contact.sourceEventId)} ${contact.sourceNote ?? ''}',
                     ) &&
                     _matchesFilter('LinkedIn', contact.linkedinUrl ?? '') &&
+                    _matchesFilter('Priority', contact.priority.label) &&
                     _matchesFilter('Segment', contact.segments.join(' '));
               })
               .toList();
@@ -112,7 +117,8 @@ class ContactController extends ChangeNotifier {
                   activeQuery.isNotEmpty ||
                   hasColumnFilters ||
                   emailFilter != EmailFilter.all ||
-                  connectedFilter != ConnectedFilter.all) &&
+                  connectedFilter != ConnectedFilter.all ||
+                  priorityFilter != PriorityFilter.all) &&
               !companyMatches) {
             return null;
           }
@@ -145,6 +151,10 @@ class ContactController extends ChangeNotifier {
     ConnectedFilter.notConnected => !contact.isConnected,
   };
 
+  bool _matchesPriorityFilter(Contact contact) =>
+      priorityFilter.priority == null ||
+      contact.priority == priorityFilter.priority;
+
   void setGlobalSearch(String value) {
     globalSearch = value;
     notifyListeners();
@@ -167,6 +177,11 @@ class ContactController extends ChangeNotifier {
 
   void setConnectedFilter(ConnectedFilter value) {
     connectedFilter = value;
+    notifyListeners();
+  }
+
+  void setPriorityFilter(PriorityFilter value) {
+    priorityFilter = value;
     notifyListeners();
   }
 
@@ -228,6 +243,7 @@ class ContactController extends ChangeNotifier {
           .toSet()
           .toList(),
       isConnected: value.isConnected,
+      priority: value.priority,
       canReceiveCampaignEmails:
           value.primaryEmailId != null && value.canReceiveCampaignEmails,
       createdAt: target?.createdAt ?? now,
@@ -280,6 +296,31 @@ class ContactController extends ChangeNotifier {
       throw StateError(_errorMessage(error));
     } finally {
       updatingConnectedIds.remove(contact.id);
+      notifyListeners();
+    }
+  }
+
+  Future<void> setPriorityForContacts(
+    Iterable<String> contactIds,
+    ContactPriority priority,
+  ) async {
+    final ids = contactIds.toSet();
+    if (ids.isEmpty || isUpdatingPriorities) return;
+    isUpdatingPriorities = true;
+    notifyListeners();
+    try {
+      await _repository.updatePriorities(ids, priority);
+      contacts = [
+        for (final contact in contacts)
+          if (ids.contains(contact.id))
+            contact.copyWith(priority: priority)
+          else
+            contact,
+      ];
+    } on Object catch (error) {
+      throw StateError(_errorMessage(error));
+    } finally {
+      isUpdatingPriorities = false;
       notifyListeners();
     }
   }
@@ -380,6 +421,9 @@ class ContactController extends ChangeNotifier {
         isConnected: hasColumn('Connected')
             ? _isYes(cell('Connected'))
             : current?.isConnected ?? false,
+        priority: hasColumn('Priority')
+            ? ContactPriority.fromLabel(cell('Priority'))
+            : current?.priority ?? ContactPriority.unassigned,
         segments: hasColumn('Segments')
             ? cell('Segments')
                   .split(RegExp(r'[,;]'))
@@ -443,6 +487,9 @@ class ContactController extends ChangeNotifier {
               : contact.sourceNote ?? '',
           contact.linkedinUrl ?? '',
           contact.isConnected ? 'Yes' : 'No',
+          contact.priority == ContactPriority.unassigned
+              ? ''
+              : contact.priority.label,
           contact.segments.join(', '),
           contact.hasPrimaryEmail && contact.canReceiveCampaignEmails
               ? 'Yes'
@@ -545,6 +592,7 @@ class ContactController extends ChangeNotifier {
         listEquals(emails(left), emails(right)) &&
         listEquals(segments(left), segments(right)) &&
         left.isConnected == right.isConnected &&
+        left.priority == right.priority &&
         normalizeEmail(left.primaryEmail?.address ?? '') ==
             normalizeEmail(right.primaryEmail?.address ?? '') &&
         left.canReceiveCampaignEmails == right.canReceiveCampaignEmails;
@@ -575,6 +623,18 @@ enum EmailFilter { all, missing, hasEmail }
 
 enum ConnectedFilter { all, connected, notConnected }
 
+enum PriorityFilter {
+  all(null, 'All priorities'),
+  unassigned(ContactPriority.unassigned, 'Unassigned'),
+  actionFirst(ContactPriority.actionFirst, 'ACTION FIRST'),
+  actionSecond(ContactPriority.actionSecond, 'ACTION SECOND'),
+  actionThird(ContactPriority.actionThird, 'ACTION THIRD');
+
+  const PriorityFilter(this.priority, this.label);
+  final ContactPriority? priority;
+  final String label;
+}
+
 class ContactFormValue {
   const ContactFormValue({
     this.companyId,
@@ -588,6 +648,7 @@ class ContactFormValue {
     this.sourceNote,
     this.segments = const [],
     this.isConnected = false,
+    this.priority = ContactPriority.unassigned,
     this.canReceiveCampaignEmails = false,
   });
   final String? companyId;
@@ -601,6 +662,7 @@ class ContactFormValue {
   final String? sourceNote;
   final List<String> segments;
   final bool isConnected;
+  final ContactPriority priority;
   final bool canReceiveCampaignEmails;
 }
 
