@@ -159,301 +159,359 @@ class _ContactDialogState extends State<_ContactDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    final fieldGap = compact ? 12.0 : 18.0;
+    final sectionGap = compact ? 14.0 : 22.0;
+    final theme = Theme.of(context);
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 24,
+        vertical: compact ? 12 : 32,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: SizedBox(
-        width: 720,
-        height: MediaQuery.sizeOf(context).height.clamp(600, 850).toDouble(),
-        child: Column(
-          children: [
-            _header(),
-            const Divider(height: 1),
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: [
-                    if (widget.contact == null) ...[
-                      _businessCardActions(),
-                      const SizedBox(height: 22),
-                    ],
-                    _fieldLabel('FULL NAME', required: true),
-                    TextFormField(
-                      controller: _name,
-                      decoration: const InputDecoration(),
-                      validator: _required,
+      child: Theme(
+        data: compact
+            ? theme.copyWith(
+                inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                ),
+              )
+            : theme,
+        child: SizedBox(
+          width: 720,
+          height: compact
+              ? MediaQuery.sizeOf(context).height - 24
+              : MediaQuery.sizeOf(context).height.clamp(600, 850).toDouble(),
+          child: Column(
+            children: [
+              _header(compact: compact),
+              const Divider(height: 1),
+              Expanded(
+                child: Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      compact ? 16 : 24,
+                      compact ? 14 : 24,
+                      compact ? 16 : 24,
+                      compact ? 16 : 24,
                     ),
-                    const SizedBox(height: 18),
-                    _fieldLabel('COMPANY', required: true),
-                    Autocomplete<Company>(
-                      key: ValueKey(_companyFieldVersion),
-                      initialValue: TextEditingValue(text: _company.text),
-                      displayStringForOption: (company) => company.name,
-                      optionsBuilder: (value) {
-                        final query = value.text.trim().toLowerCase();
-                        if (query.isEmpty) return widget.controller.companies;
-                        return widget.controller.companies.where(
-                          (company) =>
-                              company.name.toLowerCase().contains(query),
-                        );
-                      },
-                      onSelected: (company) {
-                        _companyId = company.id;
-                        _company.text = company.name;
-                      },
-                      fieldViewBuilder:
-                          (context, textController, focusNode, onSubmit) {
-                            textController.addListener(() {
-                              if (_company.text != textController.text) {
-                                _company.text = textController.text;
-                                if (widget.controller.companies
-                                        .where((item) => item.id == _companyId)
-                                        .firstOrNull
-                                        ?.name !=
-                                    textController.text) {
-                                  _companyId = null;
+                    children: [
+                      if (widget.contact == null) ...[
+                        _businessCardActions(compact: compact),
+                        SizedBox(height: sectionGap),
+                      ],
+                      _fieldLabel('FULL NAME', required: true),
+                      TextFormField(
+                        controller: _name,
+                        decoration: const InputDecoration(),
+                        validator: _required,
+                      ),
+                      SizedBox(height: fieldGap),
+                      _fieldLabel('COMPANY', required: true),
+                      Autocomplete<Company>(
+                        key: ValueKey(_companyFieldVersion),
+                        initialValue: TextEditingValue(text: _company.text),
+                        displayStringForOption: (company) => company.name,
+                        optionsBuilder: (value) {
+                          final query = value.text.trim().toLowerCase();
+                          if (query.isEmpty) return widget.controller.companies;
+                          return widget.controller.companies.where(
+                            (company) =>
+                                company.name.toLowerCase().contains(query),
+                          );
+                        },
+                        onSelected: (company) {
+                          _companyId = company.id;
+                          _company.text = company.name;
+                        },
+                        fieldViewBuilder:
+                            (context, textController, focusNode, onSubmit) {
+                              textController.addListener(() {
+                                if (_company.text != textController.text) {
+                                  _company.text = textController.text;
+                                  if (widget.controller.companies
+                                          .where(
+                                            (item) => item.id == _companyId,
+                                          )
+                                          .firstOrNull
+                                          ?.name !=
+                                      textController.text) {
+                                    _companyId = null;
+                                  }
                                 }
-                              }
-                            });
-                            return TextFormField(
-                              controller: textController,
-                              focusNode: focusNode,
-                              decoration: const InputDecoration(),
-                              validator: _required,
-                            );
-                          },
-                    ),
-                    const SizedBox(height: 22),
-                    Row(
-                      children: [
-                        Expanded(child: _fieldLabel('EMAIL ADDRESSES')),
-                        TextButton.icon(
-                          onPressed: _addEmail,
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Add email'),
-                        ),
-                      ],
-                    ),
-                    if (_emails.isNotEmpty) _emailColumnsHeader(),
-                    if (_emails.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 10),
-                        child: Text(
-                          'No email yet. You can add one later.',
-                          style: TextStyle(color: placeholderInk, fontSize: 12),
-                        ),
-                      ),
-                    ..._emails.map(_emailRow),
-                    const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _labeledField('ROLE IN COMPANY', _role),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _fieldLabel('EVENT'),
-                              DropdownButtonFormField<String>(
-                                initialValue: _sourceEventId,
-                                isExpanded: true,
-                                items: [
-                                  const DropdownMenuItem(
-                                    value: '',
-                                    child: Text('No event'),
-                                  ),
-                                  ...widget.controller.events.map(
-                                    (event) => DropdownMenuItem(
-                                      value: event.id,
-                                      child: Text(
-                                        event.name,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: (value) => setState(
-                                  () => _sourceEventId =
-                                      value == null || value.isEmpty
-                                      ? null
-                                      : value,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    _fieldLabel('SOURCE NOTE'),
-                    TextFormField(
-                      controller: _sourceNote,
-                      decoration: const InputDecoration(),
-                    ),
-                    const SizedBox(height: 18),
-                    _fieldLabel('LINKEDIN URL'),
-                    TextFormField(
-                      controller: _linkedin,
-                      decoration: const InputDecoration(),
-                      validator: (value) {
-                        final text = value?.trim() ?? '';
-                        if (text.isEmpty) return null;
-                        final uri = Uri.tryParse(text);
-                        return uri != null &&
-                                uri.hasScheme &&
-                                uri.host.isNotEmpty
-                            ? null
-                            : 'Enter a complete URL.';
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    CheckboxListTile(
-                      value: _isConnected,
-                      onChanged: (value) =>
-                          setState(() => _isConnected = value ?? false),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text('Connected on LinkedIn'),
-                      subtitle: const Text(
-                        'Mark this after Olga has verified the connection.',
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    _fieldLabel('PRIORITY'),
-                    DropdownButtonFormField<ContactPriority>(
-                      initialValue: _priority,
-                      decoration: const InputDecoration(),
-                      items: ContactPriority.values
-                          .map(
-                            (priority) => DropdownMenuItem(
-                              value: priority,
-                              child: Text(priority.label),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) => setState(
-                        () => _priority = value ?? ContactPriority.unassigned,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    _fieldLabel('SEGMENTS'),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ..._segments.map(
-                          (segment) => InputChip(
-                            label: Text(segment),
-                            onDeleted: () =>
-                                setState(() => _segments.remove(segment)),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 250,
-                          child: Autocomplete<String>(
-                            optionsBuilder: (value) {
-                              final query = value.text.trim().toLowerCase();
-                              if (query.isEmpty) {
-                                return const Iterable<String>.empty();
-                              }
-                              return widget.controller.knownSegments.where(
-                                (item) =>
-                                    !_segments.contains(item) &&
-                                    item.toLowerCase().contains(query),
+                              });
+                              return TextFormField(
+                                controller: textController,
+                                focusNode: focusNode,
+                                decoration: const InputDecoration(),
+                                validator: _required,
                               );
                             },
-                            onSelected: _addSegment,
-                            fieldViewBuilder:
-                                (context, textController, focusNode, onSubmit) {
-                                  textController.addListener(
-                                    () => _segment.text = textController.text,
-                                  );
-                                  return TextField(
-                                    controller: textController,
-                                    focusNode: focusNode,
-                                    decoration: InputDecoration(
-                                      suffixIcon: IconButton(
-                                        icon: const Icon(Icons.add),
-                                        onPressed: () =>
-                                            _addSegment(textController.text),
+                      ),
+                      SizedBox(height: sectionGap),
+                      Row(
+                        children: [
+                          Expanded(child: _fieldLabel('EMAIL ADDRESSES')),
+                          TextButton.icon(
+                            onPressed: _addEmail,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('Add email'),
+                          ),
+                        ],
+                      ),
+                      if (_emails.isNotEmpty) _emailColumnsHeader(),
+                      if (_emails.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            'No email yet. You can add one later.',
+                            style: TextStyle(
+                              color: placeholderInk,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ..._emails.map(_emailRow),
+                      SizedBox(height: compact ? 8 : 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _labeledField('ROLE IN COMPANY', _role),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _fieldLabel('EVENT'),
+                                DropdownButtonFormField<String>(
+                                  initialValue: _sourceEventId,
+                                  isExpanded: true,
+                                  items: [
+                                    const DropdownMenuItem(
+                                      value: '',
+                                      child: Text('No event'),
+                                    ),
+                                    ...widget.controller.events.map(
+                                      (event) => DropdownMenuItem(
+                                        value: event.id,
+                                        child: Text(
+                                          event.name,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
                                     ),
-                                    onSubmitted: _addSegment,
-                                  );
-                                },
+                                  ],
+                                  onChanged: (value) => setState(
+                                    () => _sourceEventId =
+                                        value == null || value.isEmpty
+                                        ? null
+                                        : value,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: fieldGap),
+                      _fieldLabel('SOURCE NOTE'),
+                      TextFormField(
+                        controller: _sourceNote,
+                        decoration: const InputDecoration(),
+                      ),
+                      SizedBox(height: fieldGap),
+                      _fieldLabel('LINKEDIN URL'),
+                      TextFormField(
+                        controller: _linkedin,
+                        decoration: const InputDecoration(),
+                        validator: (value) {
+                          final text = value?.trim() ?? '';
+                          if (text.isEmpty) return null;
+                          final uri = Uri.tryParse(text);
+                          return uri != null &&
+                                  uri.hasScheme &&
+                                  uri.host.isNotEmpty
+                              ? null
+                              : 'Enter a complete URL.';
+                        },
+                      ),
+                      SizedBox(height: compact ? 4 : 8),
+                      CheckboxListTile(
+                        value: _isConnected,
+                        onChanged: (value) =>
+                            setState(() => _isConnected = value ?? false),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: compact,
+                        visualDensity: compact
+                            ? const VisualDensity(vertical: -4)
+                            : null,
+                        title: const Text('Connected on LinkedIn'),
+                        subtitle: compact
+                            ? null
+                            : const Text(
+                                'Mark this after Olga has verified the connection.',
+                              ),
+                      ),
+                      SizedBox(height: fieldGap),
+                      _fieldLabel('PRIORITY'),
+                      DropdownButtonFormField<ContactPriority>(
+                        initialValue: _priority,
+                        decoration: const InputDecoration(),
+                        items: ContactPriority.values
+                            .map(
+                              (priority) => DropdownMenuItem(
+                                value: priority,
+                                child: Text(priority.label),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) => setState(
+                          () => _priority = value ?? ContactPriority.unassigned,
+                        ),
+                      ),
+                      SizedBox(height: fieldGap),
+                      _fieldLabel('SEGMENTS'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ..._segments.map(
+                            (segment) => InputChip(
+                              label: Text(segment),
+                              onDeleted: () =>
+                                  setState(() => _segments.remove(segment)),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 250,
+                            child: Autocomplete<String>(
+                              optionsBuilder: (value) {
+                                final query = value.text.trim().toLowerCase();
+                                if (query.isEmpty) {
+                                  return const Iterable<String>.empty();
+                                }
+                                return widget.controller.knownSegments.where(
+                                  (item) =>
+                                      !_segments.contains(item) &&
+                                      item.toLowerCase().contains(query),
+                                );
+                              },
+                              onSelected: _addSegment,
+                              fieldViewBuilder:
+                                  (
+                                    context,
+                                    textController,
+                                    focusNode,
+                                    onSubmit,
+                                  ) {
+                                    textController.addListener(
+                                      () => _segment.text = textController.text,
+                                    );
+                                    return TextField(
+                                      controller: textController,
+                                      focusNode: focusNode,
+                                      decoration: InputDecoration(
+                                        suffixIcon: IconButton(
+                                          icon: const Icon(Icons.add),
+                                          onPressed: () =>
+                                              _addSegment(textController.text),
+                                        ),
+                                      ),
+                                      onSubmitted: _addSegment,
+                                    );
+                                  },
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: fieldGap),
+                      CheckboxListTile(
+                        value: _hasEnteredEmail && _canReceiveCampaignEmails,
+                        onChanged: _hasEnteredEmail
+                            ? (value) => setState(
+                                () =>
+                                    _canReceiveCampaignEmails = value ?? false,
+                              )
+                            : null,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: compact,
+                        visualDensity: compact
+                            ? const VisualDensity(vertical: -4)
+                            : null,
+                        title: const Text('Include in email outreach'),
+                        subtitle: compact
+                            ? null
+                            : Text(
+                                _hasEnteredEmail
+                                    ? 'Uses the selected primary email.'
+                                    : 'Add an email before enabling outreach.',
+                              ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 18),
-                    CheckboxListTile(
-                      value: _hasEnteredEmail && _canReceiveCampaignEmails,
-                      onChanged: _hasEnteredEmail
-                          ? (value) => setState(
-                              () => _canReceiveCampaignEmails = value ?? false,
-                            )
-                          : null,
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text('Include in email outreach'),
-                      subtitle: Text(
-                        _hasEnteredEmail
-                            ? 'Uses the selected primary email.'
-                            : 'Add an email before enabling outreach.',
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
                     ],
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 12 : 16,
+                  vertical: compact ? 10 : 16,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.pop(context, false),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: _saving ? null : _save,
+                      child: Text(
+                        _saving
+                            ? 'Saving...'
+                            : widget.contact == null
+                            ? 'Add contact'
+                            : 'Save changes',
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.pop(context, false),
-                    child: const Text('Cancel'),
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(
-                      _saving
-                          ? 'Saving...'
-                          : widget.contact == null
-                          ? 'Add contact'
-                          : 'Save changes',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 20, 16, 18),
+  Widget _header({required bool compact}) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      compact ? 16 : 24,
+      compact ? 12 : 20,
+      compact ? 8 : 16,
+      compact ? 10 : 18,
+    ),
     child: Row(
       children: [
         Expanded(
@@ -464,13 +522,15 @@ class _ContactDialogState extends State<_ContactDialog> {
                 widget.contact == null ? 'Add contact' : 'Edit contact',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 4),
-              Text(
-                widget.contact == null
-                    ? 'Create a person in your Mastery contact list'
-                    : 'Update contact details and email addresses',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              if (!compact) ...[
+                const SizedBox(height: 4),
+                Text(
+                  widget.contact == null
+                      ? 'Create a person in your Mastery contact list'
+                      : 'Update contact details and email addresses',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ],
           ),
         ),
@@ -482,13 +542,13 @@ class _ContactDialogState extends State<_ContactDialog> {
     ),
   );
 
-  Widget _businessCardActions() {
+  Widget _businessCardActions({required bool compact}) {
     final canScan =
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(compact ? 10 : 14),
       decoration: BoxDecoration(
         color: const Color(0xFFF7F3FF),
         border: Border.all(color: const Color(0xFFDDD0FA)),
@@ -497,25 +557,27 @@ class _ContactDialogState extends State<_ContactDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Fill from a business card',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Recognized details fill empty fields so you can review them before saving.',
-            style: TextStyle(color: mutedInk, fontSize: 12),
-          ),
-          const SizedBox(height: 12),
+          if (!compact) ...[
+            const Text(
+              'Fill from a business card',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Recognized details fill empty fields so you can review them before saving.',
+              style: TextStyle(color: mutedInk, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: compact ? 8 : 10,
+            runSpacing: compact ? 8 : 10,
             children: [
               if (canScan)
                 ElevatedButton.icon(
                   onPressed: _parsingCard ? null : _scanCard,
                   icon: const Icon(Icons.document_scanner_outlined),
-                  label: const Text('Scan card'),
+                  label: Text(compact ? 'Scan' : 'Scan card'),
                 ),
               OutlinedButton.icon(
                 onPressed: _parsingCard ? null : _chooseCardPhoto,
@@ -530,6 +592,8 @@ class _ContactDialogState extends State<_ContactDialog> {
                       ? 'Reading card...'
                       : kIsWeb
                       ? 'Upload business card'
+                      : compact
+                      ? 'Photo'
                       : 'Choose photo',
                 ),
               ),

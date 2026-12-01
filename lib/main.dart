@@ -1,4 +1,6 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +17,15 @@ Future<void> main() async {
     imagePicker.useAndroidPhotoPicker = true;
   }
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (!kIsWeb) {
+    const useDebugAppCheck = bool.fromEnvironment('APP_CHECK_DEBUG');
+    const appCheckDebugToken = String.fromEnvironment('APP_CHECK_DEBUG_TOKEN');
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: useDebugAppCheck
+          ? const AndroidDebugProvider(debugToken: appCheckDebugToken)
+          : const AndroidPlayIntegrityProvider(),
+    );
+  }
   runApp(
     MasteryEmailApp(
       contactRepository: FirestoreContactRepository(),

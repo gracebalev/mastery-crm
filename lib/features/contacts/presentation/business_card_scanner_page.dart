@@ -111,8 +111,9 @@ class _BusinessCardScannerPageState extends State<BusinessCardScannerPage>
     try {
       final photo = await camera.takePicture();
       await _processImage(photo, deleteWhenDone: true);
-    } on Object catch (error) {
-      _showError(error.toString().replaceFirst('Bad state: ', ''));
+    } on Object catch (error, stackTrace) {
+      debugPrint('Business-card camera capture failed: $error\n$stackTrace');
+      _showError('Could not capture the card. Please try again.');
     }
   }
 
@@ -137,6 +138,7 @@ class _BusinessCardScannerPageState extends State<BusinessCardScannerPage>
       _progress = 'Reading card...';
     });
     var recognizedText = '';
+    var stage = 'text recognition';
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
       final result = await recognizer.processImage(
@@ -151,10 +153,14 @@ class _BusinessCardScannerPageState extends State<BusinessCardScannerPage>
       }
       if (!mounted) return;
       setState(() => _progress = 'Organizing contact details...');
+      stage = 'AI parsing';
       final draft = await _parser.parse(text);
       if (!mounted) return;
       Navigator.pop(context, draft);
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
+      debugPrint(
+        'Business-card $stage failed for ${photo.path}: $error\n$stackTrace',
+      );
       if (!mounted) return;
       final message = error.toString().replaceFirst('Bad state: ', '');
       setState(() {

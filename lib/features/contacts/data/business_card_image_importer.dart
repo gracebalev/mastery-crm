@@ -12,7 +12,8 @@ class BusinessCardImageImporter {
   }) : _parser = parser ?? BusinessCardParser(),
        _imagePicker = imagePicker ?? ImagePicker();
 
-  static const _maxImageBytes = 8 * 1024 * 1024;
+  static const _maxMobileImageBytes = 8 * 1024 * 1024;
+  static const _maxWebImageBytes = 600 * 1024;
 
   final BusinessCardParser _parser;
   final ImagePicker _imagePicker;
@@ -20,15 +21,18 @@ class BusinessCardImageImporter {
   Future<BusinessCardDraft?> pickFromGallery() async {
     final image = await _imagePicker.pickImage(
       source: ImageSource.gallery,
-      maxWidth: 2000,
-      maxHeight: 2000,
-      imageQuality: 90,
+      maxWidth: kIsWeb ? 1400 : 2000,
+      maxHeight: kIsWeb ? 1400 : 2000,
+      imageQuality: kIsWeb ? 65 : 90,
     );
     if (image == null) return null;
 
-    if (await image.length() > _maxImageBytes) {
+    final maxImageBytes = kIsWeb ? _maxWebImageBytes : _maxMobileImageBytes;
+    if (await image.length() > maxImageBytes) {
       throw StateError(
-        'The selected image is too large. Choose an image under 8 MB.',
+        kIsWeb
+            ? 'The selected image is too large. Choose a smaller photo.'
+            : 'The selected image is too large. Choose an image under 8 MB.',
       );
     }
     if (kIsWeb) {

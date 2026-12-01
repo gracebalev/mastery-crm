@@ -19,12 +19,12 @@ class BusinessCardParser {
       final response = await _functions
           .httpsCallable('parseBusinessCard')
           .call<Map<Object?, Object?>>({'ocrText': text});
-      final data = response.data.map(
-        (key, value) => MapEntry(key.toString(), value),
+      return BusinessCardDraft.fromFunctionData(
+        response.data.map((key, value) => MapEntry(key.toString(), value)),
+        rawText: text,
       );
-      return BusinessCardDraft.fromFunctionData(data, rawText: text);
     } on FirebaseFunctionsException catch (error) {
-      throw StateError(_functionErrorMessage(error, image: false));
+      throw StateError(error.message ?? 'Could not parse the business card.');
     }
   }
 
@@ -33,6 +33,11 @@ class BusinessCardParser {
     required String mimeType,
   }) async {
     if (bytes.isEmpty) throw StateError('The selected image is empty.');
+    if (bytes.length > 600 * 1024) {
+      throw StateError(
+        'The image is too large for secure parsing. Choose a smaller image.',
+      );
+    }
     try {
       final response = await _functions
           .httpsCallable('parseBusinessCardImage')
@@ -40,25 +45,14 @@ class BusinessCardParser {
             'imageBase64': base64Encode(bytes),
             'mimeType': mimeType,
           });
-      final data = response.data.map(
-        (key, value) => MapEntry(key.toString(), value),
+      return BusinessCardDraft.fromFunctionData(
+        response.data.map((key, value) => MapEntry(key.toString(), value)),
+        rawText: '',
       );
-      return BusinessCardDraft.fromFunctionData(data, rawText: '');
     } on FirebaseFunctionsException catch (error) {
-      throw StateError(_functionErrorMessage(error, image: true));
+      throw StateError(
+        error.message ?? 'Could not parse the business card image.',
+      );
     }
-  }
-
-  String _functionErrorMessage(
-    FirebaseFunctionsException error, {
-    required bool image,
-  }) {
-    if (error.code == 'not-found') {
-      return 'Business-card AI service is not deployed.';
-    }
-    return error.message ??
-        (image
-            ? 'Could not parse the business card image.'
-            : 'Could not parse the business card.');
   }
 }

@@ -18,12 +18,6 @@ const callableOptions = {
   ],
 };
 
-const allowedAdminEmails = new Set([
-  "alex@themasterycompany.com",
-  "olga@themasterycompany.com",
-  "grace@themasterycompany.com",
-]);
-
 const businessCardSchema = {
   type: "object",
   additionalProperties: false,
@@ -111,9 +105,8 @@ exports.contactsImport = onCall({...callableOptions, timeoutSeconds: 540}, async
 });
 
 exports.parseBusinessCard = onCall(
-    {...callableOptions, timeoutSeconds: 60, memory: "512MiB"},
+    {...callableOptions, enforceAppCheck: true, timeoutSeconds: 60, memory: "512MiB"},
     async (request) => {
-      requireAdmin(request);
       const ocrText = requiredString(request.data?.ocrText, "ocrText");
       if (ocrText.length > 12000) {
         throw new HttpsError("invalid-argument", "Business card text is too long.");
@@ -123,20 +116,7 @@ exports.parseBusinessCard = onCall(
         throw new HttpsError("failed-precondition", "Google Cloud project is not configured.");
       }
       try {
-        const ai = new GoogleGenAI({vertexai: true, project, location: "global"});
-        const response = await ai.models.generateContent({
-          model: process.env.BUSINESS_CARD_MODEL || "gemini-3.8-flash",
-          contents: `OCR TEXT START\n${ocrText}\nOCR TEXT END`,
-          config: {
-            temperature: 0,
-            maxOutputTokens: 1024,
-            responseMimeType: "application/json",
-            responseJsonSchema: businessCardSchema,
-            systemInstruction: businessCardSystemInstruction,
-          },
-        });
-        const parsed = JSON.parse(response.text || "{}");
-        return sanitizeBusinessCardResult(parsed, ocrText);
+        return await parseBusinessCardText(ocrText, project);
       } catch (error) {
         console.error("Business card parsing failed", error?.message || error);
         throw new HttpsError(
@@ -148,9 +128,8 @@ exports.parseBusinessCard = onCall(
 );
 
 exports.parseBusinessCardImage = onCall(
-    {...callableOptions, timeoutSeconds: 60, memory: "512MiB"},
+    {...callableOptions, enforceAppCheck: true, timeoutSeconds: 60, memory: "512MiB"},
     async (request) => {
-      requireAdmin(request);
       const imageBase64 = requiredString(request.data?.imageBase64, "imageBase64");
       const mimeType = requiredString(request.data?.mimeType, "mimeType").toLowerCase();
       const supportedTypes = new Set([
@@ -175,26 +154,7 @@ exports.parseBusinessCardImage = onCall(
         throw new HttpsError("failed-precondition", "Google Cloud project is not configured.");
       }
       try {
-        const ai = new GoogleGenAI({vertexai: true, project, location: "global"});
-        const response = await ai.models.generateContent({
-          model: process.env.BUSINESS_CARD_MODEL || "gemini-3.8-flash",
-          contents: [{
-            role: "user",
-            parts: [
-              {inlineData: {data: imageBase64, mimeType}},
-              {text: "Extract the contact details visible on this business card."},
-            ],
-          }],
-          config: {
-            temperature: 0,
-            maxOutputTokens: 1024,
-            responseMimeType: "application/json",
-            responseJsonSchema: businessCardSchema,
-            systemInstruction: businessCardSystemInstruction,
-          },
-        });
-        const parsed = JSON.parse(response.text || "{}");
-        return sanitizeBusinessCardResult(parsed);
+        return await parseBusinessCardImage(imageBase64, mimeType, project);
       } catch (error) {
         console.error("Business card image parsing failed", error?.message || error);
         throw new HttpsError(
@@ -204,6 +164,44 @@ exports.parseBusinessCardImage = onCall(
       }
     },
 );
+
+async function parseBusinessCardText(ocrText, project) {
+  const ai = new GoogleGenAI({vertexai: true, project, location: "global"});
+  const response = await ai.models.generateContent({
+    model: process.env.BUSINESS_CARD_MODEL || "gemini-3.8-flash",
+    contents: `OCR TEXT START\n${ocrText}\nOCR TEXT END`,
+    config: aiResponseConfig(),
+  });
+  const parsed = JSON.parse(response.text || "{}");
+  return sanitizeBusinessCardResult(parsed, ocrText);
+}
+
+async function parseBusinessCardImage(imageBase64, mimeType, project) {
+  const ai = new GoogleGenAI({vertexai: true, project, location: "global"});
+  const response = await ai.models.generateContent({
+    model: process.env.BUSINESS_CARD_MODEL || "gemini-3.8-flash",
+    contents: [{
+      role: "user",
+      parts: [
+        {inlineData: {data: imageBase64, mimeType}},
+        {text: "Extract the contact details visible on this business card."},
+      ],
+    }],
+    config: aiResponseConfig(),
+  });
+  const parsed = JSON.parse(response.text || "{}");
+  return sanitizeBusinessCardResult(parsed);
+}
+
+function aiResponseConfig() {
+  return {
+    temperature: 0,
+    maxOutputTokens: 1024,
+    responseMimeType: "application/json",
+    responseJsonSchema: businessCardSchema,
+    systemInstruction: businessCardSystemInstruction,
+  };
+}
 
 async function saveContact(input) {
   const value = validateContact(input);
@@ -351,12 +349,6 @@ function requiredString(value, field) {
   const result = stringValue(value);
   if (!result) throw new HttpsError("invalid-argument", `${field} is required.`);
   return result;
-}
-function requireAdmin(request) {
-  const email = stringValue(request.auth?.token?.email).toLowerCase();
-  if (!request.auth || !allowedAdminEmails.has(email)) {
-    throw new HttpsError("permission-denied", "An authorized Mastery account is required.");
-  }
 }
 function sanitizeBusinessCardResult(value, ocrText = "") {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
