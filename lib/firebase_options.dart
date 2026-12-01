@@ -13,6 +13,8 @@ class DefaultFirebaseOptions {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
+      case TargetPlatform.iOS:
+        return ios;
       default:
         throw UnsupportedError(
           'DefaultFirebaseOptions are not configured for this platform.',
@@ -35,5 +37,14 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1087367885966',
     projectId: 'mastery-crm-515920',
     storageBucket: 'mastery-crm-515920.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyCizIBdTA_nRqje-HSfXzm7XfJE3eOYFGI',
+    appId: '1:1087367885966:ios:2b31685188c2ea7ab885df',
+    messagingSenderId: '1087367885966',
+    projectId: 'mastery-crm-515920',
+    storageBucket: 'mastery-crm-515920.firebasestorage.app',
+    iosBundleId: 'com.mastery.crm',
   );
 }

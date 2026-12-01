@@ -24,6 +24,9 @@ Future<void> main() async {
       providerAndroid: useDebugAppCheck
           ? const AndroidDebugProvider(debugToken: appCheckDebugToken)
           : const AndroidPlayIntegrityProvider(),
+      providerApple: useDebugAppCheck
+          ? const AppleDebugProvider(debugToken: appCheckDebugToken)
+          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
     );
   }
   runApp(
