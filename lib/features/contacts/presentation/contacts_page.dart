@@ -193,7 +193,17 @@ class ContactsPageState extends State<ContactsPage> {
           ],
         ),
         const SizedBox(height: 8),
-        Align(alignment: Alignment.centerLeft, child: _priorityFilterButton()),
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _priorityFilterButton(),
+              ),
+            ),
+            _mobileOptionsMenu(),
+          ],
+        ),
         const SizedBox(height: 14),
         TextField(
           onChanged: _controller.setGlobalSearch,
@@ -281,36 +291,6 @@ class ContactsPageState extends State<ContactsPage> {
               tooltip: 'Column filters',
               onPressed: _controller.toggleFilters,
               icon: const Icon(Icons.tune),
-            ),
-            const SizedBox(width: 4),
-            PopupMenuButton<String>(
-              tooltip: 'View and CSV options',
-              onSelected: (value) {
-                if (value == 'import') {
-                  _importCsv();
-                } else if (value == 'export') {
-                  _exportCsv();
-                } else if (value == 'table') {
-                  _setLayout(_ContactLayout.table);
-                } else if (value == 'grouped') {
-                  _setLayout(_ContactLayout.grouped);
-                }
-              },
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem(
-                  value: 'table',
-                  checked: _layout == _ContactLayout.table,
-                  child: const Text('Table view'),
-                ),
-                CheckedPopupMenuItem(
-                  value: 'grouped',
-                  checked: _layout == _ContactLayout.grouped,
-                  child: const Text('Group by company'),
-                ),
-                const PopupMenuDivider(),
-                const PopupMenuItem(value: 'import', child: Text('Import CSV')),
-                const PopupMenuItem(value: 'export', child: Text('Export CSV')),
-              ],
             ),
           ],
         ),
@@ -727,6 +707,36 @@ class ContactsPageState extends State<ContactsPage> {
         ],
       ),
     ),
+  );
+
+  Widget _mobileOptionsMenu() => PopupMenuButton<String>(
+    tooltip: 'View and CSV options',
+    onSelected: (value) {
+      if (value == 'import') {
+        _importCsv();
+      } else if (value == 'export') {
+        _exportCsv();
+      } else if (value == 'table') {
+        _setLayout(_ContactLayout.table);
+      } else if (value == 'grouped') {
+        _setLayout(_ContactLayout.grouped);
+      }
+    },
+    itemBuilder: (_) => [
+      CheckedPopupMenuItem(
+        value: 'table',
+        checked: _layout == _ContactLayout.table,
+        child: const Text('Table view'),
+      ),
+      CheckedPopupMenuItem(
+        value: 'grouped',
+        checked: _layout == _ContactLayout.grouped,
+        child: const Text('Group by company'),
+      ),
+      const PopupMenuDivider(),
+      const PopupMenuItem(value: 'import', child: Text('Import CSV')),
+      const PopupMenuItem(value: 'export', child: Text('Export CSV')),
+    ],
   );
 
   Widget _bulkPriorityControls({bool compact = false}) {
@@ -1382,83 +1392,29 @@ class _MobileContactTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final details = [
-      company.name,
-      if (contact.role?.isNotEmpty == true) contact.role!,
-      if (eventSource?.isNotEmpty == true) eventSource!,
-      contact.isConnected ? 'Connected' : 'Not connected',
-      if (contact.priority != ContactPriority.unassigned)
-        contact.priority.label,
-    ];
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: selected ? const Color(0xFFF7F3FF) : Colors.white,
         border: Border.all(color: borderColor),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: ListTile(
-        selected: selected,
-        selectedTileColor: const Color(0xFFF7F3FF),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onLongPress: () => onSelectionChanged(contact, !selected),
-        leading: CircleAvatar(
-          radius: 18,
-          backgroundColor: const Color(0xFFEFE8FF),
-          child: Text(
-            _initials(contact.fullName),
-            style: const TextStyle(
-              color: brandPurple,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        title: Text(
-          contact.fullName,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _EmailStatusText(contact: contact),
-            Text(
-              details.join(' · '),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Checkbox(
-              value: selected,
-              onChanged: (value) => onSelectionChanged(contact, value ?? false),
-            ),
-            _ConnectedToggle(
-              connected: contact.isConnected,
-              updating: connectedUpdating,
-              onChanged: (value) => onConnectedChanged(contact, value),
-            ),
-            PopupMenuButton<String>(
-              onSelected: (value) =>
-                  value == 'edit' ? onEdit(contact) : onDelete(contact),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
-              ],
-            ),
-          ],
+        child: _MobileContactBody(
+          contact: contact,
+          companyName: company.name,
+          eventSource: eventSource,
+          selected: selected,
+          connectedUpdating: connectedUpdating,
+          onSelectionChanged: onSelectionChanged,
+          onConnectedChanged: onConnectedChanged,
+          onEdit: onEdit,
+          onDelete: onDelete,
         ),
       ),
     );
   }
-
-  static String _initials(String name) => name
-      .split(RegExp(r'\s+'))
-      .where((part) => part.isNotEmpty)
-      .take(2)
-      .map((part) => part[0].toUpperCase())
-      .join();
 }
 
 class _CompanyCard extends StatelessWidget {
@@ -1655,126 +1611,208 @@ class _CompanyCard extends StatelessWidget {
               ...group.contacts.map((contact) {
                 final source =
                     eventNames[contact.sourceEventId] ?? contact.sourceNote;
-                final details = [
-                  if (contact.role != null) contact.role!,
-                  ?source,
-                  contact.isConnected ? 'Connected' : 'Not connected',
-                  if (contact.priority != ContactPriority.unassigned)
-                    contact.priority.label,
-                ];
+                final selected = selectedContactIds.contains(contact.id);
                 return Container(
-                  decoration: const BoxDecoration(
-                    border: Border(top: BorderSide(color: borderColor)),
+                  decoration: BoxDecoration(
+                    color: selected ? const Color(0xFFF7F3FF) : Colors.white,
+                    border: const Border(top: BorderSide(color: borderColor)),
                   ),
-                  child: ListTile(
-                    selected: selectedContactIds.contains(contact.id),
-                    selectedTileColor: const Color(0xFFF7F3FF),
-                    onLongPress: () => onSelectionChanged(
-                      contact,
-                      !selectedContactIds.contains(contact.id),
-                    ),
-                    leading: CircleAvatar(
-                      radius: 18,
-                      backgroundColor: const Color(0xFFEFE8FF),
-                      child: Text(
-                        _initials(contact.fullName),
-                        style: const TextStyle(
-                          color: brandPurple,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
+                  child: InkWell(
+                    onLongPress: () => onSelectionChanged(contact, !selected),
+                    child: _MobileContactBody(
+                      contact: contact,
+                      eventSource: source,
+                      selected: selected,
+                      connectedUpdating: updatingConnectedIds.contains(
+                        contact.id,
                       ),
-                    ),
-                    title: Text(
-                      contact.fullName,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _EmailStatusText(contact: contact),
-                        Text(
-                          details.join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (contact.segments.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: Wrap(
-                              spacing: 5,
-                              runSpacing: 4,
-                              children: contact.segments
-                                  .map(
-                                    (segment) => Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEFE8FF),
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
-                                      child: Text(
-                                        segment,
-                                        style: const TextStyle(
-                                          color: brandPurple,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ),
-                      ],
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Checkbox(
-                          value: selectedContactIds.contains(contact.id),
-                          onChanged: (value) =>
-                              onSelectionChanged(contact, value ?? false),
-                        ),
-                        _ConnectedToggle(
-                          connected: contact.isConnected,
-                          updating: updatingConnectedIds.contains(contact.id),
-                          onChanged: (value) =>
-                              onConnectedChanged(contact, value),
-                        ),
-                        PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'linkedin') {
-                              openExternalLink(contact.linkedinUrl!);
-                            } else if (value == 'edit') {
-                              onEdit(contact);
-                            } else {
-                              onDelete(contact);
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            if (contact.linkedinUrl != null)
-                              const PopupMenuItem(
-                                value: 'linkedin',
-                                child: Text('Open LinkedIn'),
-                              ),
-                            const PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Text('Delete'),
-                            ),
-                          ],
-                        ),
-                      ],
+                      onSelectionChanged: onSelectionChanged,
+                      onConnectedChanged: onConnectedChanged,
+                      onEdit: onEdit,
+                      onDelete: onDelete,
                     ),
                   ),
                 );
               }),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MobileContactBody extends StatelessWidget {
+  const _MobileContactBody({
+    required this.contact,
+    this.companyName,
+    this.eventSource,
+    required this.selected,
+    required this.connectedUpdating,
+    required this.onSelectionChanged,
+    required this.onConnectedChanged,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Contact contact;
+  final String? companyName;
+  final String? eventSource;
+  final bool selected;
+  final bool connectedUpdating;
+  final _SelectionChanged onSelectionChanged;
+  final _ConnectedChanged onConnectedChanged;
+  final ValueChanged<Contact> onEdit;
+  final ValueChanged<Contact> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryDetails = [
+      if (companyName?.isNotEmpty == true) companyName!,
+      if (contact.role?.isNotEmpty == true) contact.role!,
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 11, 6, 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 17,
+            backgroundColor: const Color(0xFFEFE8FF),
+            child: Text(
+              _initials(contact.fullName),
+              style: const TextStyle(
+                color: brandPurple,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        contact.fullName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    _MobileSelectionControl(
+                      selected: selected,
+                      onChanged: (value) => onSelectionChanged(contact, value),
+                    ),
+                    _MobileConnectedControl(
+                      connected: contact.isConnected,
+                      updating: connectedUpdating,
+                      onPressed: () =>
+                          onConnectedChanged(contact, !contact.isConnected),
+                    ),
+                    SizedBox(
+                      width: 30,
+                      height: 30,
+                      child: PopupMenuButton<String>(
+                        tooltip: 'Contact actions',
+                        padding: EdgeInsets.zero,
+                        iconSize: 19,
+                        onSelected: (value) => value == 'edit'
+                            ? onEdit(contact)
+                            : onDelete(contact),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Edit')),
+                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 1),
+                _EmailStatusText(contact: contact),
+                if (primaryDetails.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    primaryDetails.join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: ink,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+                if (eventSource?.isNotEmpty == true) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'Event: $eventSource',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: mutedInk,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+                if (contact.priority != ContactPriority.unassigned ||
+                    contact.segments.isNotEmpty ||
+                    contact.linkedinUrl != null) ...[
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (contact.priority != ContactPriority.unassigned)
+                        _PriorityBadge(priority: contact.priority),
+                      ...contact.segments.map(
+                        (segment) => _MobileSegmentChip(label: segment),
+                      ),
+                      if (contact.linkedinUrl != null)
+                        InkWell(
+                          onTap: () => openExternalLink(contact.linkedinUrl!),
+                          borderRadius: BorderRadius.circular(8),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 3,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 12,
+                                  color: brandPurple,
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'LinkedIn',
+                                  style: TextStyle(
+                                    color: brandPurple,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -1786,6 +1824,97 @@ class _CompanyCard extends StatelessWidget {
       .take(2)
       .map((part) => part[0].toUpperCase())
       .join();
+}
+
+class _MobileSelectionControl extends StatelessWidget {
+  const _MobileSelectionControl({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final bool selected;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: selected ? 'Remove from selection' : 'Select contact',
+    child: SizedBox(
+      width: 30,
+      height: 30,
+      child: Transform.scale(
+        scale: 0.78,
+        child: Checkbox(
+          value: selected,
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          onChanged: (value) => onChanged(value ?? false),
+        ),
+      ),
+    ),
+  );
+}
+
+class _MobileConnectedControl extends StatelessWidget {
+  const _MobileConnectedControl({
+    required this.connected,
+    required this.updating,
+    required this.onPressed,
+  });
+
+  final bool connected;
+  final bool updating;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: connected ? 'Connected on LinkedIn' : 'Not connected on LinkedIn',
+    child: SizedBox(
+      width: 30,
+      height: 30,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        onPressed: updating ? null : onPressed,
+        icon: updating
+            ? const SizedBox(
+                width: 13,
+                height: 13,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Icon(
+                connected ? Icons.link_rounded : Icons.link_off_rounded,
+                size: 18,
+                color: connected ? brandPurple : mutedInk,
+              ),
+      ),
+    ),
+  );
+}
+
+class _MobileSegmentChip extends StatelessWidget {
+  const _MobileSegmentChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxWidth: 130),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEFE8FF),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        color: brandPurple,
+        fontSize: 10,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
 
 class _ContactHeader extends StatelessWidget {
