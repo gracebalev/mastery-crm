@@ -1675,19 +1675,6 @@ class _MobileContactBody extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 17,
-            backgroundColor: const Color(0xFFEFE8FF),
-            child: Text(
-              _initials(contact.fullName),
-              style: const TextStyle(
-                color: brandPurple,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1817,13 +1804,6 @@ class _MobileContactBody extends StatelessWidget {
       ),
     );
   }
-
-  static String _initials(String name) => name
-      .split(RegExp(r'\s+'))
-      .where((part) => part.isNotEmpty)
-      .take(2)
-      .map((part) => part[0].toUpperCase())
-      .join();
 }
 
 class _MobileSelectionControl extends StatelessWidget {
@@ -2012,19 +1992,6 @@ class _ContactRow extends StatelessWidget {
           flex: 3,
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 17,
-                backgroundColor: const Color(0xFFEFE8FF),
-                child: Text(
-                  _initials(contact.fullName),
-                  style: const TextStyle(
-                    color: brandPurple,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2148,14 +2115,6 @@ class _ContactRow extends StatelessWidget {
       ],
     ),
   );
-
-  String _initials(String name) => name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((item) => item.isNotEmpty)
-      .take(2)
-      .map((item) => item[0].toUpperCase())
-      .join();
 }
 
 class _ConnectedToggle extends StatelessWidget {
