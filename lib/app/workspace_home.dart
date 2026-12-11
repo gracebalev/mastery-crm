@@ -7,6 +7,8 @@ import '../features/contacts/presentation/business_card_scanner_page.dart';
 import '../features/contacts/presentation/contacts_page.dart';
 import '../features/events/domain/event_repository.dart';
 import '../features/events/presentation/events_page.dart';
+import '../features/templates/data/firestore_template_repository.dart';
+import '../features/templates/presentation/templates_page.dart';
 import 'theme/app_theme.dart';
 import 'workspace_sidebar.dart';
 
@@ -70,6 +72,10 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
             contactRepository: widget.contactRepository,
             eventRepository: widget.eventRepository,
           ),
+          if (_selected == WorkspaceSection.templates)
+            TemplatesPage(repository: FirestoreTemplateRepository())
+          else
+            const SizedBox.shrink(),
         ],
       );
       if (constraints.maxWidth < 800) {
@@ -132,7 +138,7 @@ class _MobileNavigation extends StatelessWidget {
             onTap: () => onSelected(WorkspaceSection.contacts),
           ),
         ),
-        const SizedBox(width: 88),
+        const SizedBox(width: 72),
         Expanded(
           child: _MobileNavItem(
             icon: Icons.event_outlined,
@@ -140,6 +146,15 @@ class _MobileNavigation extends StatelessWidget {
             label: 'Events',
             selected: selected == WorkspaceSection.events,
             onTap: () => onSelected(WorkspaceSection.events),
+          ),
+        ),
+        Expanded(
+          child: _MobileNavItem(
+            icon: Icons.diamond_outlined,
+            selectedIcon: Icons.diamond,
+            label: 'Templates',
+            selected: selected == WorkspaceSection.templates,
+            onTap: () => onSelected(WorkspaceSection.templates),
           ),
         ),
       ],

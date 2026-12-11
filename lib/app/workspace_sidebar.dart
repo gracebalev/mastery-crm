@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'theme/app_theme.dart';
 
-enum WorkspaceSection { contacts, events }
+enum WorkspaceSection { contacts, events, templates }
 
 class WorkspaceSidebar extends StatelessWidget {
   const WorkspaceSidebar({
@@ -86,7 +86,13 @@ class WorkspaceSidebar extends StatelessWidget {
           selected: selected == WorkspaceSection.events,
           onTap: () => onSelected(WorkspaceSection.events),
         ),
-        const _NavItem(icon: Icons.diamond_outlined, label: 'Templates'),
+        _NavItem(
+          icon: Icons.diamond_outlined,
+          label: 'Templates',
+          enabled: true,
+          selected: selected == WorkspaceSection.templates,
+          onTap: () => onSelected(WorkspaceSection.templates),
+        ),
         const _NavItem(icon: Icons.north_east, label: 'Campaigns'),
         const _NavItem(
           icon: Icons.auto_awesome_outlined,
