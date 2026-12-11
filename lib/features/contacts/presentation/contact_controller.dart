@@ -16,6 +16,7 @@ class ContactController extends ChangeNotifier {
     'Full name',
     'Primary email',
     'Role',
+    'Geo',
     'Event',
     'LinkedIn URL',
     'Connected',
@@ -98,6 +99,7 @@ class ContactController extends ChangeNotifier {
                       '${contact.fullName} $primaryEmail',
                     ) &&
                     _matchesFilter('Role', contact.role ?? '') &&
+                    _matchesFilter('Geo', contact.geo ?? '') &&
                     _matchesFilter(
                       'Event',
                       '${eventName(contact.sourceEventId)} ${contact.sourceNote ?? ''}',
@@ -234,6 +236,7 @@ class ContactController extends ChangeNotifier {
           .toList(),
       primaryEmailId: value.primaryEmailId,
       role: _blankToNull(value.role),
+      geo: _blankToNull(value.geo),
       linkedinUrl: _blankToNull(value.linkedinUrl),
       sourceEventId: value.sourceEventId,
       sourceNote: _blankToNull(value.sourceNote),
@@ -408,6 +411,7 @@ class ContactController extends ChangeNotifier {
         emails: emailState.emails,
         primaryEmailId: emailState.primaryEmailId,
         role: hasColumn('Role') ? _blankToNull(cell('Role')) : current?.role,
+        geo: hasColumn('Geo') ? _blankToNull(cell('Geo')) : current?.geo,
         sourceEventId: eventColumn != null
             ? _eventIdByName(cell(eventColumn)) ?? current?.sourceEventId
             : current?.sourceEventId,
@@ -482,6 +486,7 @@ class ContactController extends ChangeNotifier {
           contact.fullName,
           contact.primaryEmail?.address ?? '',
           contact.role ?? '',
+          contact.geo ?? '',
           eventName(contact.sourceEventId).isNotEmpty
               ? eventName(contact.sourceEventId)
               : contact.sourceNote ?? '',
@@ -589,6 +594,7 @@ class ContactController extends ChangeNotifier {
         optional(left.linkedinUrl) == optional(right.linkedinUrl) &&
         optional(left.sourceEventId) == optional(right.sourceEventId) &&
         optional(left.sourceNote) == optional(right.sourceNote) &&
+        optional(left.geo) == optional(right.geo) &&
         listEquals(emails(left), emails(right)) &&
         listEquals(segments(left), segments(right)) &&
         left.isConnected == right.isConnected &&
@@ -643,6 +649,7 @@ class ContactFormValue {
     required this.emails,
     this.primaryEmailId,
     this.role,
+    this.geo,
     this.linkedinUrl,
     this.sourceEventId,
     this.sourceNote,
@@ -657,6 +664,7 @@ class ContactFormValue {
   final List<ContactEmailValue> emails;
   final String? primaryEmailId;
   final String? role;
+  final String? geo;
   final String? linkedinUrl;
   final String? sourceEventId;
   final String? sourceNote;

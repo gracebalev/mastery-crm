@@ -136,6 +136,7 @@ class FirestoreContactRepository implements ContactRepository {
         'role': contact.role ?? '',
         'linkedinUrl': contact.linkedinUrl ?? '',
         'sourceEventId': contact.sourceEventId,
+        'geo': contact.geo ?? '',
         'sourceNote': contact.sourceNote ?? '',
         'segments': contact.segments,
         'isConnected': contact.isConnected,
@@ -290,6 +291,7 @@ class FirestoreContactRepository implements ContactRepository {
       role: _optionalString(data['role']),
       linkedinUrl: _optionalString(data['linkedinUrl']),
       sourceEventId: _optionalString(data['sourceEventId']),
+      geo: _optionalString(data['geo']),
       sourceNote: _optionalString(data['sourceNote'] ?? data['source']),
       segments: (data['segments'] as List? ?? const [])
           .whereType<String>()

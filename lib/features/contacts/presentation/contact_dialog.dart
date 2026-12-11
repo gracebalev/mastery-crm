@@ -53,6 +53,7 @@ class _ContactDialogState extends State<_ContactDialog> {
   late final TextEditingController _name;
   late final TextEditingController _company;
   late final TextEditingController _role;
+  late final TextEditingController _geo;
   late final TextEditingController _sourceNote;
   late final TextEditingController _linkedin;
   final _segment = TextEditingController();
@@ -97,6 +98,7 @@ class _ContactDialogState extends State<_ContactDialog> {
     );
     _companyId = company?.id;
     _role = TextEditingController(text: contact?.role ?? draft?.role ?? '');
+    _geo = TextEditingController(text: contact?.geo ?? '');
     _sourceNote = TextEditingController(text: contact?.sourceNote ?? '');
     _sourceEventId = contact?.sourceEventId ?? widget.initialEventId;
     _linkedin = TextEditingController(
@@ -148,6 +150,7 @@ class _ContactDialogState extends State<_ContactDialog> {
     _name.dispose();
     _company.dispose();
     _role.dispose();
+    _geo.dispose();
     _sourceNote.dispose();
     _linkedin.dispose();
     _segment.dispose();
@@ -320,6 +323,8 @@ class _ContactDialogState extends State<_ContactDialog> {
                           ),
                         ],
                       ),
+                      SizedBox(height: fieldGap),
+                      _labeledField('GEO', _geo),
                       SizedBox(height: fieldGap),
                       _fieldLabel('SOURCE NOTE'),
                       TextFormField(
@@ -908,6 +913,7 @@ class _ContactDialogState extends State<_ContactDialog> {
           role: _role.text,
           linkedinUrl: _linkedin.text,
           sourceEventId: _sourceEventId,
+          geo: _geo.text,
           sourceNote: _sourceNote.text,
           segments: _segments,
           isConnected: _isConnected,

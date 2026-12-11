@@ -5,6 +5,53 @@ import 'package:mastery_email/features/contacts/domain/entities.dart';
 import 'package:mastery_email/features/contacts/presentation/contact_controller.dart';
 
 void main() {
+  test(
+    'filters free-text geo and exports it without changing its content',
+    () async {
+      final now = DateTime.utc(2026, 11, 27);
+      final controller = ContactController(_EmptyContactRepository());
+      await Future<void>.delayed(Duration.zero);
+      controller.companies = [
+        Company(
+          id: 'company-1',
+          name: 'Mastery',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+      controller.contacts = [
+        Contact(
+          id: 'one',
+          companyId: 'company-1',
+          firstName: 'Anna',
+          lastName: '',
+          emails: const [],
+          geo: 'Warsaw / travels often',
+          createdAt: now,
+          updatedAt: now,
+        ),
+        Contact(
+          id: 'two',
+          companyId: 'company-1',
+          firstName: 'Grace',
+          lastName: '',
+          emails: const [],
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ];
+      controller.setColumnFilter('Geo', 'TRAVELS');
+      expect(controller.visibleGroups.single.contacts.single.id, 'one');
+      final rows = const SimpleCsvCodec().decode(controller.exportCsv());
+      expect(rows[1][rows[0].indexOf('Geo')], 'Warsaw / travels often');
+      expect(
+        controller.contacts.first.copyWith(isConnected: true).geo,
+        'Warsaw / travels often',
+      );
+      controller.dispose();
+    },
+  );
+
   test('uses the selected primary email', () {
     final now = DateTime.utc(2026, 11, 27);
     final contact = Contact(

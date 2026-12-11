@@ -84,6 +84,7 @@ class CloudContactRepository implements ContactRepository {
       'role': contact.role ?? '',
       'linkedinUrl': contact.linkedinUrl ?? '',
       'sourceEventId': contact.sourceEventId ?? '',
+      'geo': contact.geo ?? '',
       'sourceNote': contact.sourceNote ?? '',
       'segments': contact.segments,
       'isConnected': contact.isConnected,
@@ -125,6 +126,7 @@ class CloudContactRepository implements ContactRepository {
       role: _optionalString(map['role']),
       linkedinUrl: _optionalString(map['linkedinUrl']),
       sourceEventId: _optionalString(map['sourceEventId']),
+      geo: _optionalString(map['geo']),
       sourceNote: _optionalString(map['sourceNote'] ?? map['source']),
       segments: (map['segments'] as List<Object?>? ?? const [])
           .whereType<String>()

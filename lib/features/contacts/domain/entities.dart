@@ -59,6 +59,7 @@ class Contact {
     required this.emails,
     this.primaryEmailId,
     this.role,
+    this.geo,
     this.linkedinUrl,
     this.sourceEventId,
     String? source,
@@ -77,6 +78,7 @@ class Contact {
   final List<ContactEmail> emails;
   final String? primaryEmailId;
   final String? role;
+  final String? geo;
   final String? linkedinUrl;
   final String? sourceEventId;
   final String? sourceNote;
@@ -110,6 +112,7 @@ class Contact {
     emails: emails,
     primaryEmailId: primaryEmailId,
     role: role,
+    geo: geo,
     linkedinUrl: linkedinUrl,
     sourceEventId: sourceEventId ?? this.sourceEventId,
     sourceNote: sourceNote,

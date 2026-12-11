@@ -367,6 +367,7 @@ class ContactsPageState extends State<ContactsPage> {
       'Role',
       'Event',
       'LinkedIn',
+      'Geo',
       'Priority',
       'Segment',
     ];
@@ -630,6 +631,7 @@ class ContactsPageState extends State<ContactsPage> {
       'Role',
       'Event',
       'LinkedIn',
+      'Geo',
       'Priority',
       'Segment',
     ];
@@ -1737,6 +1739,13 @@ class _MobileContactBody extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (contact.geo?.isNotEmpty == true) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'Geo: ${contact.geo}',
+                    style: const TextStyle(color: mutedInk, fontSize: 12),
+                  ),
+                ],
                 if (eventSource?.isNotEmpty == true) ...[
                   const SizedBox(height: 3),
                   Text(
@@ -1913,6 +1922,7 @@ class _ContactHeader extends StatelessWidget {
         const Expanded(flex: 2, child: Text('ROLE', style: _headerStyle)),
         const Expanded(flex: 3, child: Text('EVENT', style: _headerStyle)),
         const Expanded(flex: 3, child: Text('LINKEDIN', style: _headerStyle)),
+        const Expanded(flex: 2, child: Text('GEO', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('CONNECTED', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('PRIORITY', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('SEGMENT', style: _headerStyle)),
@@ -2049,6 +2059,13 @@ class _ContactRow extends StatelessWidget {
                     ),
                   ),
                 ),
+        ),
+        Expanded(
+          flex: 2,
+          child: Tooltip(
+            message: contact.geo ?? '',
+            child: Text(contact.geo ?? '—', overflow: TextOverflow.ellipsis),
+          ),
         ),
         Expanded(
           flex: 2,
