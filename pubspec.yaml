@@ -30,6 +30,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  web: ^1.1.1
   cloud_firestore: ^7.2.0
   cloud_functions: ^7.1.0
   crypto: ^3.0.6

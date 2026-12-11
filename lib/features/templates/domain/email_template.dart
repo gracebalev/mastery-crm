@@ -26,6 +26,7 @@ class EmailTemplate {
     required this.subject,
     required this.category,
     required this.body,
+    this.bodyHtml,
     this.createdAt,
     this.updatedAt,
   });
@@ -34,6 +35,7 @@ class EmailTemplate {
   final String subject;
   final String category;
   final List<TemplatePart> body;
+  final String? bodyHtml;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 }

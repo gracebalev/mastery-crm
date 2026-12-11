@@ -1,9 +1,11 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../domain/email_template.dart';
 import '../domain/template_repository.dart';
-import 'template_body_controller.dart';
+import 'rich_body.dart';
 
 const _categories = ['Marketing', 'Follow-up', 'Events'];
 
@@ -285,8 +287,7 @@ class TemplateEditorPage extends StatefulWidget {
 
 class _TemplateEditorPageState extends State<TemplateEditorPage> {
   late final TextEditingController _name, _subject;
-  late final TemplateBodyController _body;
-  final _focus = FocusNode();
+  late final RichBodyController _body;
   late String _category;
   bool _saving = false, _dirty = false, _mobilePreview = false;
   @override
@@ -295,7 +296,7 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
     final t = widget.template;
     _name = TextEditingController(text: t?.name ?? '');
     _subject = TextEditingController(text: t?.subject ?? '');
-    _body = TemplateBodyController(t?.body ?? []);
+    _body = RichBodyController(t?.body ?? [], t?.bodyHtml);
     _category = t?.category ?? 'Marketing';
     _name.addListener(_changed);
     _subject.addListener(_changed);
@@ -311,7 +312,6 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
     _name.dispose();
     _subject.dispose();
     _body.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
@@ -338,6 +338,30 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
   }
 
   Future<void> _save() async {
+    if (!richBodySupported && _body.hasRichContent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Open the web app to save email templates.'),
+        ),
+      );
+      return;
+    }
+    final contentBytes =
+        utf8.encode(_body.html).length +
+        _body.parts.fold<int>(
+          0,
+          (total, part) => total + utf8.encode(part.value).length + 100,
+        );
+    if (contentBytes > 800000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Template is too large. Use smaller images or image links.',
+          ),
+        ),
+      );
+      return;
+    }
     if (_name.text.trim().isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -353,6 +377,7 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
           subject: _subject.text,
           category: _category,
           body: _body.parts,
+          bodyHtml: richBodySupported ? _body.html : null,
         ),
       );
       if (mounted) {
@@ -485,28 +510,15 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
               (field) => ActionChip(
                 avatar: const Icon(Icons.add, size: 15),
                 label: Text(field.label),
-                onPressed: () {
-                  _body.insertField(field);
-                  _focus.requestFocus();
-                },
+                onPressed: !richBodySupported && _body.hasRichContent
+                    ? null
+                    : () => _body.insertField(field),
               ),
             )
             .toList(),
       ),
       const SizedBox(height: 12),
-      TextField(
-        controller: _body,
-        focusNode: _focus,
-        minLines: 14,
-        maxLines: 30,
-        decoration: const InputDecoration(
-          hintText: 'Write your email here...',
-          alignLabelWithHint: true,
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(),
-        ),
-      ),
+      RichBodyEditor(controller: _body),
     ],
   );
   Widget _previewPanel() => Container(
@@ -561,11 +573,10 @@ class _TemplateEditorPageState extends State<TemplateEditorPage> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const Divider(height: 28),
-                SelectableText(
-                  _preview(_body.parts).isEmpty
-                      ? 'Your email preview will appear here.'
-                      : _preview(_body.parts),
-                ),
+                if (richBodySupported || _body.hasRichContent)
+                  RichBodyPreview(html: _body.html)
+                else
+                  SelectableText(_preview(_body.parts)),
               ],
             ),
           ),

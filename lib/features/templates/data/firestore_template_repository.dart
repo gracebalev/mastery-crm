@@ -41,6 +41,7 @@ class FirestoreTemplateRepository implements TemplateRepository {
             subject: d['subject'] as String? ?? '',
             category: d['category'] as String? ?? 'Marketing',
             body: parts,
+            bodyHtml: d['bodyHtml'] as String?,
             createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
             updatedAt: (d['updatedAt'] as Timestamp?)?.toDate(),
           );
@@ -69,6 +70,7 @@ class FirestoreTemplateRepository implements TemplateRepository {
                 : {'type': 'field', 'key': p.field!.key},
           )
           .toList(),
+      'bodyHtml': template.bodyHtml,
       'updatedAt': FieldValue.serverTimestamp(),
     };
     if (template.id.isEmpty) data['createdAt'] = FieldValue.serverTimestamp();
