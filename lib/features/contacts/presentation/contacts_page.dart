@@ -1921,8 +1921,8 @@ class _ContactHeader extends StatelessWidget {
         const Expanded(flex: 3, child: Text('CONTACT', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('ROLE', style: _headerStyle)),
         const Expanded(flex: 3, child: Text('EVENT', style: _headerStyle)),
-        const Expanded(flex: 3, child: Text('LINKEDIN', style: _headerStyle)),
-        const Expanded(flex: 2, child: Text('GEO', style: _headerStyle)),
+        const Expanded(flex: 2, child: Text('LINKEDIN', style: _headerStyle)),
+        const Expanded(flex: 3, child: Text('GEO', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('CONNECTED', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('PRIORITY', style: _headerStyle)),
         const Expanded(flex: 2, child: Text('SEGMENT', style: _headerStyle)),
@@ -2027,7 +2027,7 @@ class _ContactRow extends StatelessWidget {
           child: Text(eventSource ?? '—', overflow: TextOverflow.ellipsis),
         ),
         Expanded(
-          flex: 3,
+          flex: 2,
           child: contact.linkedinUrl == null
               ? const Text('—', style: TextStyle(color: mutedInk))
               : Align(
@@ -2061,7 +2061,7 @@ class _ContactRow extends StatelessWidget {
                 ),
         ),
         Expanded(
-          flex: 2,
+          flex: 3,
           child: Tooltip(
             message: contact.geo ?? '',
             child: Text(contact.geo ?? '—', overflow: TextOverflow.ellipsis),
