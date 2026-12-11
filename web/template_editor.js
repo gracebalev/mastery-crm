@@ -87,10 +87,55 @@
     },
     insert(el,key){el.masteryInsert(key);},
     preview(el,html){
-      el.style.cssText='box-sizing:border-box;width:100%;height:100%;overflow:auto;overflow-wrap:anywhere;font:14px Arial,sans-serif;line-height:1.5';
-      el.innerHTML=clean(html,true);
-      for(const node of el.querySelectorAll('[data-template-field]')){const key=node.getAttribute('data-template-field');node.replaceWith(document.createTextNode(fields[key][1]));}
-      for(const a of el.querySelectorAll('a')) a.addEventListener('click',e=>e.preventDefault());
+      if (el.masteryDisposePreview) el.masteryDisposePreview();
+      el.style.cssText='box-sizing:border-box;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;font:14px Arial,sans-serif;line-height:1.5';
+      const frame = document.createElement('div');
+      const content = document.createElement('div');
+      frame.style.cssText = 'position:relative;width:100%';
+      content.style.cssText = 'box-sizing:border-box;width:100%;overflow-wrap:anywhere;transform-origin:top left';
+      content.innerHTML=clean(html,true);
+      for(const node of content.querySelectorAll('[data-template-field]')){const key=node.getAttribute('data-template-field');node.replaceWith(document.createTextNode(fields[key][1]));}
+      for(const a of content.querySelectorAll('a')) a.addEventListener('click',e=>e.preventDefault());
+      frame.appendChild(content);
+      el.replaceChildren(frame);
+
+      // Measure at the available width first. Fixed-width email tables and
+      // images may overflow it; scale the whole composition without reflowing
+      // columns, while keeping the outer viewport vertically scrollable.
+      let scheduled = 0;
+      let disposed = false;
+      function fit() {
+        scheduled = 0;
+        const available = el.clientWidth;
+        if (!available) return;
+        content.style.transform = 'none';
+        content.style.width = '100%';
+        const naturalWidth = Math.max(available, content.scrollWidth);
+        const scale = Math.min(1, available / naturalWidth);
+        content.style.width = naturalWidth + 'px';
+        content.style.transform = `scale(${scale})`;
+        frame.style.height = Math.ceil(content.scrollHeight * scale) + 'px';
+      }
+      function scheduleFit() {
+        if (!disposed && !scheduled) scheduled = requestAnimationFrame(fit);
+      }
+      const observer = new ResizeObserver(scheduleFit);
+      observer.observe(el);
+      for (const img of content.querySelectorAll('img')) {
+        img.addEventListener('load', scheduleFit);
+        img.addEventListener('error', scheduleFit);
+      }
+      if (document.fonts) document.fonts.ready.then(scheduleFit);
+      el.masteryDisposePreview = () => {
+        disposed = true;
+        observer.disconnect();
+        if (scheduled) cancelAnimationFrame(scheduled);
+        scheduled = 0;
+      };
+      scheduleFit();
+    },
+    disposePreview(el) {
+      if (el.masteryDisposePreview) el.masteryDisposePreview();
     }
   };
 })();

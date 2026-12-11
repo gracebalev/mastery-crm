@@ -5,6 +5,67 @@ import 'package:mastery_email/features/contacts/domain/entities.dart';
 import 'package:mastery_email/features/contacts/presentation/contact_controller.dart';
 
 void main() {
+  test('summary counts every filtered contact across companies', () async {
+    final now = DateTime.utc(2026, 11, 27);
+    final controller = ContactController(_EmptyContactRepository());
+    await Future<void>.delayed(Duration.zero);
+    controller.companies = [
+      Company(id: 'a', name: 'Alpha', createdAt: now, updatedAt: now),
+      Company(id: 'b', name: 'Beta', createdAt: now, updatedAt: now),
+      Company(id: 'empty', name: 'Empty', createdAt: now, updatedAt: now),
+    ];
+    controller.contacts = List.generate(120, (index) {
+      final hasEmail = index.isEven;
+      return Contact(
+        id: '$index',
+        companyId: index < 80 ? 'a' : 'b',
+        firstName: 'Person $index',
+        lastName: '',
+        role: index < 80 ? 'Designer' : 'Engineer',
+        emails: hasEmail
+            ? [
+                ContactEmail(
+                  id: 'email-$index',
+                  address: 'person$index@example.com',
+                ),
+              ]
+            : const [],
+        primaryEmailId: hasEmail ? 'email-$index' : null,
+        createdAt: now,
+        updatedAt: now,
+      );
+    });
+
+    expect(controller.visibleSummary, (
+      companies: 2,
+      contacts: 120,
+      withEmail: 60,
+      withoutEmail: 60,
+    ));
+    controller.setColumnFilter('Role', 'designer');
+    expect(controller.visibleSummary, (
+      companies: 1,
+      contacts: 80,
+      withEmail: 40,
+      withoutEmail: 40,
+    ));
+    controller.setEmailFilter(EmailFilter.missing);
+    expect(controller.visibleSummary, (
+      companies: 1,
+      contacts: 40,
+      withEmail: 0,
+      withoutEmail: 40,
+    ));
+    controller.setGlobalSearch('no matching contact');
+    expect(controller.visibleSummary, (
+      companies: 0,
+      contacts: 0,
+      withEmail: 0,
+      withoutEmail: 0,
+    ));
+    controller.dispose();
+  });
+
   test(
     'filters free-text geo and exports it without changing its content',
     () async {

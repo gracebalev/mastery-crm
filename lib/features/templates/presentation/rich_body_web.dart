@@ -16,6 +16,8 @@ external void _setup(
 external void _insert(web.HTMLElement element, JSString key);
 @JS('masteryRich.preview')
 external void _preview(web.HTMLElement element, JSString html);
+@JS('masteryRich.disposePreview')
+external void _disposePreview(web.HTMLElement element);
 
 const richBodySupported = true;
 
@@ -66,6 +68,12 @@ class RichBodyPreview extends StatefulWidget {
 
 class _RichBodyPreviewState extends State<RichBodyPreview> {
   web.HTMLElement? _element;
+  @override
+  void dispose() {
+    if (_element != null) _disposePreview(_element!);
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(covariant RichBodyPreview old) {
     super.didUpdateWidget(old);

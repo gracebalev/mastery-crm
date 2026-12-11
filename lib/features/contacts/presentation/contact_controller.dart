@@ -133,6 +133,27 @@ class ContactController extends ChangeNotifier {
         .toList();
   }
 
+  ({int companies, int contacts, int withEmail, int withoutEmail})
+  get visibleSummary {
+    var companyCount = 0;
+    var contactCount = 0;
+    var withEmail = 0;
+    for (final group in visibleGroups) {
+      if (group.contacts.isEmpty) continue;
+      companyCount++;
+      contactCount += group.contacts.length;
+      withEmail += group.contacts
+          .where((contact) => contact.hasPrimaryEmail)
+          .length;
+    }
+    return (
+      companies: companyCount,
+      contacts: contactCount,
+      withEmail: withEmail,
+      withoutEmail: contactCount - withEmail,
+    );
+  }
+
   bool _matchesFilter(String key, String value) {
     final filter = columnFilters[key]?.trim().toLowerCase() ?? '';
     return filter.length < 3 || _includes(value, filter);

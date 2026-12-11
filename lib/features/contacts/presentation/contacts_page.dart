@@ -299,10 +299,7 @@ class ContactsPageState extends State<ContactsPage> {
           _mobileFilters(),
         ],
         const SizedBox(height: 12),
-        Text(
-          '${_controller.companies.length} companies · ${_controller.contacts.length} contacts',
-          style: const TextStyle(color: mutedInk, fontSize: 12),
-        ),
+        _contactsSummary(compact: true),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: _bulkPriorityControls(compact: true),
@@ -434,13 +431,9 @@ class ContactsPageState extends State<ContactsPage> {
         const SizedBox(height: 28),
         Row(
           children: [
-            Text(
-              '${_controller.companies.length} companies · ${_controller.contacts.length} contacts',
-              style: const TextStyle(color: mutedInk),
-            ),
+            Expanded(child: _contactsSummary()),
             const SizedBox(width: 18),
             _bulkPriorityControls(compact: true),
-            const Spacer(),
             _LayoutToggle(value: _layout, onChanged: _setLayout),
           ],
         ),
@@ -615,14 +608,18 @@ class ContactsPageState extends State<ContactsPage> {
           icon: const Icon(Icons.download, size: 18),
           label: const Text('Export CSV'),
         ),
-        const SizedBox(width: 12),
-        Text(
-          '${_controller.contacts.length} contacts',
-          style: const TextStyle(color: mutedInk, fontSize: 12),
-        ),
       ],
     ),
   );
+
+  Widget _contactsSummary({bool compact = false}) {
+    final summary = _controller.visibleSummary;
+    return Text(
+      '${summary.companies} companies · ${summary.contacts} contacts · '
+      '${summary.withEmail} with email · ${summary.withoutEmail} without email',
+      style: TextStyle(color: mutedInk, fontSize: compact ? 12 : null),
+    );
+  }
 
   Widget _filters() {
     const labels = [
