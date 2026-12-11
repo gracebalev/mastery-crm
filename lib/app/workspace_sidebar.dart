@@ -25,32 +25,22 @@ class WorkspaceSidebar extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
+            Image.asset(
+              'assets/branding/logo.png',
               width: 36,
               height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: brandPurple,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                'M',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              fit: BoxFit.contain,
             ),
             const SizedBox(width: 10),
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'mastery',
+                  'Mastery',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  'EMAIL STUDIO',
+                  'CRM',
                   style: TextStyle(
                     fontSize: 9,
                     color: brandPurple,

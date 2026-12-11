@@ -75,9 +75,8 @@ class _TemplatesPageState extends State<TemplatesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-    color: const Color(0xfffaf9fd),
-    child: FutureBuilder<List<EmailTemplate>>(
+  Widget build(BuildContext context) => Scaffold(
+    body: FutureBuilder<List<EmailTemplate>>(
       future: _future,
       builder: (context, snapshot) {
         final templates = snapshot.data ?? [];
@@ -85,38 +84,51 @@ class _TemplatesPageState extends State<TemplatesPage> {
             .where((t) => _filter == 'All templates' || t.category == _filter)
             .toList();
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(28),
+          padding: MediaQuery.sizeOf(context).width < 800
+              ? const EdgeInsets.fromLTRB(16, 18, 16, 12)
+              : const EdgeInsets.fromLTRB(40, 34, 40, 30),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                runSpacing: 12,
-                spacing: 20,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Column(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final heading = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Email templates',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.headlineMedium,
                       ),
-                      SizedBox(height: 5),
-                      Text(
+                      const SizedBox(height: 5),
+                      const Text(
                         'Create and manage your email templates',
                         style: TextStyle(color: mutedInk),
                       ),
                     ],
-                  ),
-                  FilledButton.icon(
+                  );
+                  final button = ElevatedButton.icon(
                     onPressed: () => _edit(),
                     icon: const Icon(Icons.add),
                     label: const Text('New template'),
-                  ),
-                ],
+                  );
+                  if (constraints.maxWidth < 480) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        heading,
+                        const SizedBox(height: 12),
+                        Align(alignment: Alignment.centerRight, child: button),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: heading),
+                      const SizedBox(width: 20),
+                      button,
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 26),
               Wrap(
